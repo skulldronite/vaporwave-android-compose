@@ -45,11 +45,11 @@ import com.vui.vaporwave.ui.rememberIsLandscape
 /**
  * Metadata editor for a single track, or (via [MetadataEditTarget.Album]) the shared fields of
  * every track in an album at once. Saving actually rewrites the underlying file's tags (see
- * com.vui.vaporwave.data.tagging) -- MainActivity owns the write-permission consent flow (only an
+ * com.vui.vaporwave.data.tagging) -- AppLaunchers owns the write-permission consent flow (only an
  * Activity can launch that), surfaced here purely as [saveState].
  *
  * [extended] must already be resolved (genre/recording date/album artist) before this is shown --
- * MainActivity fetches it and only composes this screen once it's ready, so these fields are
+ * TrackInfoOverlays fetches it and only composes this screen once it's ready, so these fields are
  * always prefilled with the track's *current* values rather than blank placeholders. That matters
  * because every field here is a literal overwrite, not a diff: an untouched blank field would
  * silently wipe that tag on save.

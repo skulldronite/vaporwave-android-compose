@@ -8,7 +8,7 @@ import androidx.compose.runtime.Immutable
  * than [AudioTrack] on purpose: these aren't part of the scanned MediaStore library, so most of
  * that model's fields (disc/track number, date added, artwork, ...) don't apply -- the only
  * things worth remembering here are which file it was and when it was last opened. Re-opening one
- * resolves a full [AudioTrack] from [uri] again via MusicRepository.resolveTrackFromUri, the same
+ * resolves a full [AudioTrack] from [uri] again via TrackResolver.resolveTrackFromUri, the same
  * way opening it the first time did.
  */
 @Immutable

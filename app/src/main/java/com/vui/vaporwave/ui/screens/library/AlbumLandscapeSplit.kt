@@ -71,7 +71,7 @@ internal fun AlbumLandscapeSplit(
     onAlphabetJump: (Int) -> Unit,
     trackRows: LazyListScope.() -> Unit
 ) {
-    // Both halves stop above the mini player the overlay draws as a sibling (see MainActivity).
+    // Both halves stop above the mini player the overlay draws as a sibling (see LibraryDetailOverlay).
     Row(modifier = Modifier.fillMaxSize().padding(bottom = bottomContentPadding)) {
         BoxWithConstraints(
             modifier = Modifier

@@ -52,7 +52,7 @@ fun rememberAppLaunchers(
         }
     }
 
-    // One-time folder grant for reading sibling .lrc lyric files -- see MusicRepository's
+    // One-time folder grant for reading sibling .lrc lyric files -- see LyricsRepository's
     // fetchLyrics SAF fallback for why this exists (scoped storage blocks direct/MediaStore
     // access to a non-owned, non-audio file on some devices).
     val lyricsFolderLauncher = rememberLauncherForActivityResult(

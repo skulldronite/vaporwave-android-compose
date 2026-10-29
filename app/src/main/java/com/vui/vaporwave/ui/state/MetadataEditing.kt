@@ -33,10 +33,10 @@ class MetadataEditing(
 
     val metadataSaveState: StateFlow<MetadataSaveState> = _metadataSaveState.asStateFlow()
 
-    // Surfaced to MainActivity, which is the only place that can actually launch an IntentSender
+    // Surfaced to AppLaunchers, which is the only place that can actually launch an IntentSender
     // (createWriteRequest's consent dialog, or the recoverable-access dialog Android hands back
     // when a write is denied) -- the coroutine driving saveMetadata suspends on
-    // writeRequestContinuation until MainActivity reports back via onWriteRequestResult.
+    // writeRequestContinuation until AppLaunchers reports back via onWriteRequestResult.
     private val _pendingWriteRequest = MutableStateFlow<IntentSenderRequest?>(null)
 
     val pendingWriteRequest: StateFlow<IntentSenderRequest?> = _pendingWriteRequest.asStateFlow()
@@ -57,7 +57,7 @@ class MetadataEditing(
      * every track under it. Requests write access first where the platform supports asking for it
      * up front (API 30+'s createWriteRequest), and otherwise falls back to the per-file recoverable
      * access prompt Android hands back when a write is denied (API 29). Either way the actual
-     * IntentSender launch has to happen from MainActivity (only an Activity can do that), so this
+     * IntentSender launch has to happen from the UI (only an Activity can do that), so this
      * suspends on [pendingWriteRequest] being resolved via [onWriteRequestResult].
      */
     fun saveMetadata(target: MetadataEditTarget, fields: MetadataFields) {
@@ -120,7 +120,7 @@ class MetadataEditing(
         }
     }
 
-    /** Called by MainActivity once it's launched the IntentSender from [pendingWriteRequest] and gotten a result. */
+    /** Called by AppLaunchers once it's launched the IntentSender from [pendingWriteRequest] and gotten a result. */
     fun onWriteRequestResult(granted: Boolean) {
         _pendingWriteRequest.value = null
         writeRequestContinuation?.let { if (it.isActive) it.resume(granted) { _, _, _ -> } }

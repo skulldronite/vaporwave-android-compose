@@ -90,7 +90,7 @@ class VaporwavePlaybackService : MediaSessionService() {
                     "speed=${current?.playbackParameters?.speed} pitch=${current?.playbackParameters?.pitch}",
                 error
             )
-            // By the time this fires (Media3's own fixed 10s stall timeout), stallWatchdog below
+            // By the time this fires (Media3's own fixed 10s stall timeout), the stall watchdog
             // has almost always already caught and fixed the exact same stall in ~2s -- skip the
             // redundant rebuild rather than doing it twice.
             if (!isRecoveringPlayer) {
@@ -200,7 +200,7 @@ class VaporwavePlaybackService : MediaSessionService() {
             .setSessionActivity(sessionActivityPendingIntent)
             // Media3's default BitmapLoader doesn't reliably resolve the content:// MediaStore
             // URIs this app uses for artwork -- see ContentUriBitmapLoader for why. Shared with
-            // MusicViewModel's prewarm calls (see bitmapLoader assignment above) rather than a
+            // QueueController's prewarm calls (see bitmapLoader assignment above) rather than a
             // fresh instance, so both sides hit the same cache.
             .setBitmapLoader(bitmapLoader)
             .setCallback(newSessionCallback())

@@ -47,7 +47,7 @@ internal fun ArtistModeContent(
     AnimatedContent(
         targetState = viewMode,
         // `using null`, same reasoning as the library-detail stack transition in
-        // MainActivity: Tracks and Albums content are rarely the same height, and
+        // LibraryDetailOverlay: Tracks and Albums content are rarely the same height, and
         // AnimatedContent's default SizeTransform would clip/zoom across that
         // difference instead of just letting the crossfade play out in place.
         transitionSpec = {

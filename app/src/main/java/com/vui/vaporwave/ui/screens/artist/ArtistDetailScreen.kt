@@ -49,7 +49,7 @@ fun ArtistDetailScreen(
     onAddToQueue: (AudioTrack) -> Unit = {},
     onAddToPlaylist: (AudioTrack) -> Unit,
     onOpenTrackDetails: (AudioTrack) -> Unit,
-    // The overlay this screen renders in (see MainActivity) draws its own MiniPlayer as a sibling
+    // The overlay this screen renders in (see LibraryDetailOverlay) draws its own MiniPlayer as a sibling
     // rather than through Scaffold's innerPadding, so this is the mini player's real measured
     // height rather than a guess -- letting the list scroll fully clear of it regardless of the
     // device's navigation bar style/inset, which a fixed dp constant can't account for.
@@ -57,9 +57,9 @@ fun ArtistDetailScreen(
     modifier: Modifier = Modifier
 ) {
     // rememberSaveable, not remember: opening an album from the Albums grid pushes it on top of
-    // this screen in MainActivity's detail stack, which disposes this composable outright rather
+    // this screen in the library-detail stack, which disposes this composable outright rather
     // than just hiding it -- plain remember state would reset back to Tracks/Name by the time you
-    // navigated back. MainActivity wraps each stack level in a SaveableStateProvider keyed by that
+    // navigated back. LibraryDetailOverlay wraps each stack level in a SaveableStateProvider keyed by that
     // level's identity, which is what actually lets this survive that dispose/recreate cycle.
     var viewMode by rememberSaveable { mutableStateOf(ArtistViewMode.TRACKS) }
     var albumSort by rememberSaveable { mutableStateOf(ArtistAlbumSortOption.NAME) }

@@ -42,7 +42,7 @@ fun DetailTrackList(
     favouriteTracks: List<AudioTrack>? = null,
     showTrackArtwork: Boolean = true,
     // Artist/playlist/spotlight keep the original three; album detail overrides this to just
-    // Shortest/Longest (see MainActivity), which also gates the scrollbars below (neither
+    // Shortest/Longest (see LibraryDetailPage), which also gates the scrollbars below (neither
     // applies once sorting is duration-based rather than alphabetical or by track number).
     availableSortOptions: List<LibrarySortOption> = DETAIL_SORT_OPTIONS,
     // Album detail only: renders tracks grouped under "Disk N" headers (by file metadata's disc
@@ -69,7 +69,7 @@ fun DetailTrackList(
     // Non-null only for playlist detail: small draw icon on the hero artwork's own bottom-right
     // corner, opening a picker to choose which track's art stands in for the playlist's own.
     onEditPlaylistArtwork: (() -> Unit)? = null,
-    // The overlay this screen renders in (see MainActivity) draws its own MiniPlayer as a sibling
+    // The overlay this screen renders in (see LibraryDetailOverlay) draws its own MiniPlayer as a sibling
     // rather than through Scaffold's innerPadding, so this is the mini player's real measured
     // height rather than a guess -- letting the list scroll fully clear of it regardless of the
     // device's navigation bar style/inset, which a fixed dp constant can't account for.

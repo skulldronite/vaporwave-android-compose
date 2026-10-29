@@ -98,7 +98,7 @@ fun NowPlayingSheet(
     LaunchedEffect(showQueue) { if (showQueue) onQueueOpened() }
 
     // Back peels off the top layer first -- the queue, then lyrics -- before the sheet itself
-    // closes (MainActivity's own handler, which this one takes priority over while enabled).
+    // closes (AppBackHandlers' own handler, which this one takes priority over while enabled).
     BackHandler(enabled = showQueue || (showLyrics && lyrics != null)) {
         if (showQueue) showQueue = false else showLyrics = false
     }

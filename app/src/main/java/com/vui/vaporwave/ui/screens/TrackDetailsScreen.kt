@@ -51,7 +51,7 @@ import com.vui.vaporwave.ui.rememberIsLandscape
  * Read-only details for a single track: hero art (same treatment as album/artist detail), then
  * every field worth surfacing beyond what's already shown while browsing -- genre, recording
  * date, and file path in particular are fetched on demand by the caller (see
- * MusicRepository.fetchExtendedMetadata) rather than being part of AudioTrack itself.
+ * TrackResolver.fetchExtendedMetadata) rather than being part of AudioTrack itself.
  */
 @Composable
 fun TrackDetailsScreen(

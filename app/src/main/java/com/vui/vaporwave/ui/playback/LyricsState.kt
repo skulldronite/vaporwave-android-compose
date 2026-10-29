@@ -56,7 +56,7 @@ class LyricsState(
     }
 
     /**
-     * Called once MainActivity's SAF folder picker returns a tree Uri and has already taken the
+     * Called once the SAF folder picker (AppLaunchers) returns a tree Uri and has already taken the
      * persistable permission grant on it (that call needs the Activity, so it can't happen here).
      * Re-resolves lyrics for whatever's currently playing immediately after, so a track that just
      * failed to find its .lrc via the other fallbacks gets a fresh chance without waiting for the

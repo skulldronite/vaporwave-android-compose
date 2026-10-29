@@ -19,11 +19,11 @@ import androidx.compose.ui.unit.dp
 /**
  * One-handed "reachability" gesture: once content is scrolled to the top, pulling further down
  * doesn't bounce it -- it reports progress upward via [onPullProgressChanged] so the caller
- * (MainActivity's top bar) can shift the title down/enlarge it for easier one-handed reach.
+ * (the app's top bar) can shift the title down/enlarge it for easier one-handed reach.
  *
  * [pullProgress]/[onPullProgressChanged] are a fully hoisted (controlled) pair, not local state:
  * this composable holds no memory of the pull amount itself, only reads the caller's current
- * value and reports changes back. That's deliberate -- MainActivity owns a single shared value
+ * value and reports changes back. That's deliberate -- MainApp owns a single shared value (ReachabilityState)
  * for the whole app, so a pull triggered on one destination (or one Library tab) is still in
  * effect after switching to another, rather than each screen/tab tracking (and losing) its own
  * independent copy the moment it's navigated away from and recomposed fresh.
@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
  * opened via the Now Playing sheet's one-handed mode toggle rather than this gesture, so a
  * locked-open pull behaves like a deliberate mode switch (only the same toggle closes it) instead
  * of the usual "scroll away and it retracts" gesture behaviour. Read-only here: this composable
- * never sets it itself, only the toggle in MainActivity does.
+ * never sets it itself, only the toggle in Now Playing does.
  *
  * [isEnabled] switches the whole gesture off (landscape, where one-handed reach doesn't apply):
  * scrolling then passes straight through and the pull amount is never touched.

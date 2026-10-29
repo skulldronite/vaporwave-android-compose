@@ -30,7 +30,7 @@ class ThemePreferences(private val context: Context) {
 
     /**
      * Synchronous, non-suspend read -- same reasoning as skipSplashScreenSync below: the theme
-     * this app launches in has to be decided at MusicViewModel's own construction (seeding its
+     * this app launches in has to be decided at ThemeSettings' construction (seeding its
      * StateFlow's initial value), which happens before setContent's first composition and well
      * before the ViewModel's usual async settings load would otherwise resolve it. Without this,
      * that first composition briefly rendered the StateFlow's hardcoded compile-time default

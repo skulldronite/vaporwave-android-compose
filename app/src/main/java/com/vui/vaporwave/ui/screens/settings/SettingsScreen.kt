@@ -29,7 +29,7 @@ fun SettingsScreen(
     /** Whether the *other* mode has a custom colour too -- shown as a small dot on the icon. */
     otherModeHasCustomColor: Boolean,
     onOpenColourPicker: () -> Unit,
-    /** The "Now Playing keeps using album art colours" note (see MusicViewModel). */
+    /** The "Now Playing keeps using album art colours" note (see ThemeSettings). */
     artworkColorsNoteVisible: Boolean,
     onDismissArtworkColorsNote: () -> Unit,
     skipSplashScreen: Boolean,

@@ -67,7 +67,7 @@ fun LibraryScreen(
     // value: see the effect below for why a request needs to be its own channel, separate from
     // currentTab, instead of just comparing currentTab against the pager's position.
     scrollToTracksSignal: Int = 0,
-    // Hoisted up to MainActivity rather than rememberLazyListState() inside TracksList -- see the
+    // Hoisted up to MainApp rather than rememberLazyListState() inside TracksList -- see the
     // comment where it's declared there for why this needs to survive this whole screen being
     // disposed and recomposed (e.g. navigating to FX Studio and back).
     tracksListState: LazyListState = rememberLazyListState()
@@ -78,7 +78,7 @@ fun LibraryScreen(
 
     var hasComposedOnce by remember { mutableStateOf(false) }
     // currentPage, not settledPage: this also drives the top bar's title/dots (via onTabChanged
-    // -> the ViewModel -> MainActivity), and settledPage only updates once a scroll/fling fully
+    // -> the ViewModel -> the top bar), and settledPage only updates once a scroll/fling fully
     // stops -- noticeably late for that, especially a multi-page animated scroll (see
     // scrollToTracksSignal below), where the title should track the pager sliding through each
     // tab in between, not jump only once it lands.
@@ -92,7 +92,7 @@ fun LibraryScreen(
         hasComposedOnce = true
     }
 
-    // MainActivity's back handler jumping to Tracks from a different tab. Deliberately its own
+    // AppBackHandlers' back handler jumping to Tracks from a different tab. Deliberately its own
     // signal rather than reacting to currentTab (as an earlier version of this did): the effect
     // above reports every intermediate page a multi-page animateScrollToPage passes through, and
     // since that round-trips back down as this same currentTab prop, keying off currentTab meant

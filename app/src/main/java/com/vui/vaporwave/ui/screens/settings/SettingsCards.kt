@@ -54,7 +54,7 @@ internal fun LibraryScanCard(onRescanLibrary: () -> Unit) {
 /**
  * Lyrics Folder Access -- some devices/OEM skins (confirmed on a Samsung Android 10 device with SD
  * card storage) block reading a sibling .lrc file entirely without this one-time SAF grant; see
- * MusicRepository.fetchLyrics for the full fallback chain.
+ * LyricsRepository.fetchLyrics for the full fallback chain.
  */
 @Composable
 internal fun LyricsFolderCard(hasLyricsFolderAccess: Boolean, onGrantLyricsFolderAccess: () -> Unit) {

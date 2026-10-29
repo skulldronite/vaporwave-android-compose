@@ -42,7 +42,7 @@ class NavigationState(private val scope: CoroutineScope, private val repository:
 
     val currentLibraryTab: StateFlow<LibraryTab> = _currentLibraryTab.asStateFlow()
 
-    // Seeded from disk by loadPersistedState() rather than inline, so constructing the ViewModel
+    // Seeded from disk by loadPersisted() rather than inline, so constructing the ViewModel
     // (which happens during Activity startup) never blocks on SharedPreferences I/O.
     private val _showSwipeHint = MutableStateFlow(false)
 
@@ -56,7 +56,7 @@ class NavigationState(private val scope: CoroutineScope, private val repository:
 
     val isSearchOpen: StateFlow<Boolean> = _isSearchOpen.asStateFlow()
 
-    // Seeded from disk by loadPersistedState(). Most-recent-first; committed (see closeSearch())
+    // Seeded from disk by loadPersisted(). Most-recent-first; committed (see closeSearch())
     // rather than on every keystroke, so this holds completed searches, not typing noise.
     private val _searchHistory = MutableStateFlow<List<String>>(emptyList())
 

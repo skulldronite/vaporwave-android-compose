@@ -19,7 +19,7 @@ class VaporwaveApplication :
     Application(),
     SingletonImageLoader.Factory {
 
-    // Shared (not one-per-consumer) so a prewarm kicked off from MusicViewModel (a track tap, a
+    // Shared (not one-per-consumer) so a prewarm kicked off from QueueController (a track tap, a
     // shuffle pick) and the actual load VaporwavePlaybackService's MediaSession triggers for the
     // system notification hit the same cache -- otherwise the prewarm would just populate a
     // cache nothing else ever reads from.

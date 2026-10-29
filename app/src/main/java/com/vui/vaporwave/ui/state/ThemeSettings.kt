@@ -11,8 +11,8 @@ import kotlinx.coroutines.launch
 
 /** Appearance and start-up settings, with their persistence. */
 class ThemeSettings(private val scope: CoroutineScope, private val repository: MusicRepository) {
-    // Seeded synchronously from disk right here, not via loadPersistedState()'s usual async
-    // load -- MainActivity reads these two (through VaporwaveTheme) on its very first
+    // Seeded synchronously from disk right here, not via loadPersisted()'s usual async
+    // load -- AppRoot reads these two (through VaporwaveTheme) on its very first
     // composition, which happens before that async load would otherwise have resolved. Without
     // a synchronous seed, that first frame briefly rendered whatever hardcoded default was
     // written here regardless of what the user actually had saved -- a flash of the wrong theme
@@ -131,13 +131,13 @@ class ThemeSettings(private val scope: CoroutineScope, private val repository: M
         scope.launch { repository.theme.saveSkipSplashScreen(enabled) }
     }
 
-    /** See MusicRepository.skipSplashScreenSync's doc -- needed before MainActivity's first frame. */
+    /** See ThemePreferences.skipSplashScreenSync's doc -- needed before AppRoot's first frame. */
     fun skipSplashScreenSync(): Boolean = repository.theme.skipSplashScreenSync()
 
-    /** See MusicRepository.themeModeSync's doc -- used to compute the launch window background. */
+    /** See ThemePreferences.themeModeSync's doc -- used to compute the launch window background. */
     fun themeModeSync(): ThemeMode = repository.theme.themeModeSync()
 
-    /** See MusicRepository.useOledBlackSync's doc -- used to compute the launch window background. */
+    /** See ThemePreferences.useOledBlackSync's doc -- used to compute the launch window background. */
     fun useOledBlackSync(): Boolean = repository.theme.useOledBlackSync()
 
     /** Loads the settings that are not read synchronously at construction (see the seeds above). */

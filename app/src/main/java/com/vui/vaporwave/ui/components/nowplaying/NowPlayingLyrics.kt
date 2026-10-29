@@ -48,7 +48,7 @@ internal fun LyricsView(
     var activeIndex by remember(lines) { mutableIntStateOf(-1) }
 
     // Same 250ms cadence as the rest of the app's playback-position polling (see
-    // MusicViewModel's own position ticker) -- no need to poll faster than lyric lines change.
+    // PlayerEvents' own position ticker) -- no need to poll faster than lyric lines change.
     LaunchedEffect(lines) {
         while (true) {
             val position = positionProvider()
