@@ -10,7 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vui.vaporwave.ui.MusicViewModel
-import com.vui.vaporwave.ui.screens.SearchScreen
+import com.vui.vaporwave.ui.screens.search.SearchScreen
 
 /**
  * Search card: rendered as a top-level overlay rather than nested inside the Scaffold's content
