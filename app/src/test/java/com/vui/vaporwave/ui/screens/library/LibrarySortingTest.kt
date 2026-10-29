@@ -1,0 +1,88 @@
+package com.vui.vaporwave.ui.screens.library
+
+import com.vui.vaporwave.model.AlbumSummary
+import com.vui.vaporwave.model.AudioTrack
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class LibrarySortingTest {
+
+    private fun track(
+        id: Long,
+        title: String = "t$id",
+        artist: String = "a",
+        durationMs: Long = 1_000,
+        dateAddedMs: Long = 0,
+        trackNumber: Int = 0,
+        discNumber: Int = 0
+    ) = AudioTrack(
+        id = id,
+        title = title,
+        artist = artist,
+        album = "album",
+        durationMs = durationMs,
+        dateAddedMs = dateAddedMs,
+        trackNumber = trackNumber,
+        discNumber = discNumber
+    )
+
+    private fun ids(tracks: List<AudioTrack>) = tracks.map { it.id }
+
+    @Test
+    fun sortTracks_byNameIgnoresCase() {
+        val tracks = listOf(track(1, title = "banana"), track(2, title = "Apple"), track(3, title = "cherry"))
+        assertEquals(listOf(2L, 1L, 3L), ids(sortTracks(tracks, LibrarySortOption.NAME)))
+    }
+
+    @Test
+    fun sortTracks_byArtistIgnoresCase() {
+        val tracks = listOf(track(1, artist = "zed"), track(2, artist = "Abe"))
+        assertEquals(listOf(2L, 1L), ids(sortTracks(tracks, LibrarySortOption.ARTIST)))
+    }
+
+    @Test
+    fun sortTracks_dateAddedIsNewestFirst() {
+        val tracks = listOf(track(1, dateAddedMs = 5), track(2, dateAddedMs = 9), track(3, dateAddedMs = 1))
+        assertEquals(listOf(2L, 1L, 3L), ids(sortTracks(tracks, LibrarySortOption.DATE_ADDED)))
+    }
+
+    @Test
+    fun sortTracks_durationOrders() {
+        val tracks = listOf(track(1, durationMs = 300), track(2, durationMs = 100), track(3, durationMs = 200))
+        assertEquals(listOf(2L, 3L, 1L), ids(sortTracks(tracks, LibrarySortOption.SHORTEST)))
+        assertEquals(listOf(1L, 3L, 2L), ids(sortTracks(tracks, LibrarySortOption.LONGEST)))
+    }
+
+    @Test
+    fun sortTracks_untaggedTrackNumbersGoLast() {
+        val tracks = listOf(track(1, trackNumber = 0), track(2, trackNumber = 2), track(3, trackNumber = 1))
+        assertEquals(listOf(3L, 2L, 1L), ids(sortTracks(tracks, LibrarySortOption.TRACK_NUMBER)))
+    }
+
+    @Test
+    fun sortAlbums_byTrackCountAndName() {
+        val albums = listOf(
+            AlbumSummary("b", "x", null, trackCount = 2),
+            AlbumSummary("A", "x", null, trackCount = 9),
+            AlbumSummary("c", "x", null, trackCount = 5)
+        )
+        assertEquals(listOf("A", "c", "b"), sortAlbums(albums, LibrarySortOption.MOST_TRACKS).map { it.name })
+        assertEquals(listOf("b", "c", "A"), sortAlbums(albums, LibrarySortOption.LEAST_TRACKS).map { it.name })
+        assertEquals(listOf("A", "b", "c"), sortAlbums(albums, LibrarySortOption.NAME).map { it.name })
+    }
+
+    @Test
+    fun stableTrackNumbers_usesTagsAndFillsGapsPerDisc() {
+        val tracks = listOf(
+            track(1, title = "b", trackNumber = 7, discNumber = 1),
+            track(2, title = "a", trackNumber = 0, discNumber = 1),
+            track(3, title = "c", trackNumber = 0, discNumber = 1),
+            track(4, title = "z", trackNumber = 0, discNumber = 2)
+        )
+        val numbers = stableTrackNumbers(tracks)
+        assertEquals(7, numbers[1L]) // tagged number is kept
+        assertEquals(1, numbers[2L]) // untagged: sequential, in name order within the disc
+        assertEquals(2, numbers[3L])
+        assertEquals(1, numbers[4L]) // each disc restarts its fallback numbering
+    }
+}

@@ -79,6 +79,10 @@ import coil3.request.ImageRequest
 import coil3.size.Size
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.ui.rememberIsLandscape
+import com.vui.vaporwave.ui.screens.library.DiscTrackRow
+import com.vui.vaporwave.ui.screens.library.ShuffleDiceButton
+import com.vui.vaporwave.ui.screens.library.shareTrack
+import com.vui.vaporwave.ui.screens.library.stableTrackNumbers
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 

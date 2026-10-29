@@ -95,6 +95,7 @@ import com.vui.vaporwave.ui.components.AddToChoiceDialog
 import com.vui.vaporwave.ui.components.MiniPlayer
 import com.vui.vaporwave.ui.components.TrackItem
 import com.vui.vaporwave.ui.rememberIsLandscape
+import com.vui.vaporwave.ui.screens.library.ShuffleDiceButton
 import kotlinx.coroutines.delay
 
 /**

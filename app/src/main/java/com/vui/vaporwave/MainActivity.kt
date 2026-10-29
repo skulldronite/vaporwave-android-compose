@@ -114,12 +114,8 @@ import com.vui.vaporwave.ui.components.TrackArtworkPickerDialog
 import com.vui.vaporwave.ui.components.VaporwaveTopBar
 import com.vui.vaporwave.ui.rememberIsLandscape
 import com.vui.vaporwave.ui.screens.ArtistDetailScreen
-import com.vui.vaporwave.ui.screens.DetailTrackList
 import com.vui.vaporwave.ui.screens.EffectsScreen
 import com.vui.vaporwave.ui.screens.FilesScreen
-import com.vui.vaporwave.ui.screens.HeroArtwork
-import com.vui.vaporwave.ui.screens.LibraryScreen
-import com.vui.vaporwave.ui.screens.LibrarySortOption
 import com.vui.vaporwave.ui.screens.MetadataEditorScreen
 import com.vui.vaporwave.ui.screens.SearchScreen
 import com.vui.vaporwave.ui.screens.SettingsScreen
@@ -127,7 +123,11 @@ import com.vui.vaporwave.ui.screens.SplashScreen
 import com.vui.vaporwave.ui.screens.SplashScreenLight
 import com.vui.vaporwave.ui.screens.TrackDetailsScreen
 import com.vui.vaporwave.ui.screens.groupArtistTracksByAlbum
-import com.vui.vaporwave.ui.screens.shareTrack
+import com.vui.vaporwave.ui.screens.library.DetailTrackList
+import com.vui.vaporwave.ui.screens.library.HeroArtwork
+import com.vui.vaporwave.ui.screens.library.LibraryScreen
+import com.vui.vaporwave.ui.screens.library.LibrarySortOption
+import com.vui.vaporwave.ui.screens.library.shareTrack
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
