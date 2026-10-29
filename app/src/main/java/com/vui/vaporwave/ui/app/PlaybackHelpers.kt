@@ -43,7 +43,7 @@ fun AppMiniPlayer(
         onPlayPauseClick = { viewModel.togglePlayPause() },
         onSkipNextClick = { viewModel.skipToNext() },
         onSkipPreviousClick = { viewModel.skipToPrevious() },
-        onExpandClick = { viewModel.setNowPlayingExpanded(true) },
+        onExpandClick = { viewModel.navigation.setNowPlayingExpanded(true) },
         onDragDelta = { delta -> sheet.dragBy(delta) },
         onDragStopped = { velocity -> sheet.settle(velocity) },
         modifier = modifier

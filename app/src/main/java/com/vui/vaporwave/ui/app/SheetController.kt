@@ -45,7 +45,7 @@ class SheetController(
                 else -> if (progress.value > 0.4f) 1f else 0f
             }
             progress.animateTo(target, tween(durationMillis = 250))
-            viewModel.setNowPlayingExpanded(target == 1f)
+            viewModel.navigation.setNowPlayingExpanded(target == 1f)
         }
     }
 
@@ -106,7 +106,7 @@ fun rememberSheetController(viewModel: MusicViewModel): SheetController {
     // Tapping the mini player, the collapse button, or system back all go through the ViewModel
     // flag; this drives the animation to match whenever it changes.
     LaunchedEffect(controller) {
-        viewModel.isNowPlayingExpanded.collectLatest { expanded ->
+        viewModel.navigation.isNowPlayingExpanded.collectLatest { expanded ->
             val target = if (expanded) 1f else 0f
             if (controller.progress.value != target) {
                 controller.progress.animateTo(target, tween(durationMillis = 300))

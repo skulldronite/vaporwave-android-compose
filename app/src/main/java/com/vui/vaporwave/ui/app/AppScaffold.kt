@@ -66,9 +66,9 @@ private fun AppTopBar(
     reachability: ReachabilityState,
     onOpenSystemEqualizer: () -> Unit
 ) {
-    val destination by viewModel.currentDestination.collectAsStateWithLifecycle()
-    val currentLibraryTab by viewModel.currentLibraryTab.collectAsStateWithLifecycle()
-    val showSwipeHint by viewModel.showSwipeHint.collectAsStateWithLifecycle()
+    val destination by viewModel.navigation.currentDestination.collectAsStateWithLifecycle()
+    val currentLibraryTab by viewModel.navigation.currentLibraryTab.collectAsStateWithLifecycle()
+    val showSwipeHint by viewModel.navigation.showSwipeHint.collectAsStateWithLifecycle()
     val isLandscape = rememberIsLandscape()
     val density = LocalDensity.current
     val maxPullPx = with(density) { 96.dp.toPx() }
@@ -98,8 +98,8 @@ private fun AppTopBar(
             showSwipeHint = destination == AppDestination.LIBRARY && showSwipeHint,
             currentLibraryTab = currentLibraryTab,
             destination = destination,
-            onSearchClick = { viewModel.openSearch() },
-            onDestinationSelected = { viewModel.setDestination(it) },
+            onSearchClick = { viewModel.navigation.openSearch() },
+            onDestinationSelected = { viewModel.navigation.setDestination(it) },
             onOpenEqualizer = onOpenSystemEqualizer,
             pullProgress = pullProgress
         )

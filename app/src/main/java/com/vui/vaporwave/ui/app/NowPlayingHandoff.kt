@@ -71,36 +71,36 @@ class NowPlayingHandoff {
 
     /** Now Playing -> FX Studio / Settings. */
     fun openFullPage(viewModel: MusicViewModel, target: AppDestination) {
-        destinationBefore = viewModel.currentDestination.value
+        destinationBefore = viewModel.navigation.currentDestination.value
         returnToFrom = target
-        if (viewModel.isSearchOpen.value) searchParked = true
-        parkedDetailStack = viewModel.libraryDetailStack.value
-        viewModel.setLibraryDetailStack(emptyList())
-        viewModel.closeTrackDetails()
-        viewModel.setNowPlayingExpanded(false)
-        viewModel.setDestination(target)
+        if (viewModel.navigation.isSearchOpen.value) searchParked = true
+        parkedDetailStack = viewModel.navigation.libraryDetailStack.value
+        viewModel.navigation.setLibraryDetailStack(emptyList())
+        viewModel.navigation.closeTrackDetails()
+        viewModel.navigation.setNowPlayingExpanded(false)
+        viewModel.navigation.setDestination(target)
     }
 
     /** Now Playing -> album / artist / genre page; back returns here. */
     fun openDetail(viewModel: MusicViewModel, detail: LibraryDetail) {
-        returnDetailDepth = viewModel.libraryDetailStack.value.size
-        viewModel.setNowPlayingExpanded(false)
-        viewModel.openLibraryDetail(detail)
+        returnDetailDepth = viewModel.navigation.libraryDetailStack.value.size
+        viewModel.navigation.setNowPlayingExpanded(false)
+        viewModel.navigation.openLibraryDetail(detail)
     }
 
     /** Now Playing -> Track Details; back returns here. */
     fun openTrackDetails(viewModel: MusicViewModel, track: AudioTrack) {
         returnFromTrackDetails = true
-        viewModel.setNowPlayingExpanded(false)
-        viewModel.openTrackDetails(track)
+        viewModel.navigation.setNowPlayingExpanded(false)
+        viewModel.navigation.openTrackDetails(track)
     }
 }
 
 @Composable
 fun HandoffEffects(viewModel: MusicViewModel, handoff: NowPlayingHandoff) {
-    val destination by viewModel.currentDestination.collectAsStateWithLifecycle()
-    val isSearchOpen by viewModel.isSearchOpen.collectAsStateWithLifecycle()
-    val isNowPlayingExpanded by viewModel.isNowPlayingExpanded.collectAsStateWithLifecycle()
+    val destination by viewModel.navigation.currentDestination.collectAsStateWithLifecycle()
+    val isSearchOpen by viewModel.navigation.isSearchOpen.collectAsStateWithLifecycle()
+    val isNowPlayingExpanded by viewModel.navigation.isNowPlayingExpanded.collectAsStateWithLifecycle()
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 

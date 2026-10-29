@@ -3,11 +3,8 @@ package com.vui.vaporwave.ui
 import android.app.Application
 import android.content.ComponentName
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.MediaStore
 import android.widget.Toast
-import androidx.activity.result.IntentSenderRequest
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
@@ -23,62 +20,29 @@ import com.google.common.util.concurrent.MoreExecutors
 import com.vui.vaporwave.VaporwaveApplication
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.data.TrackDeleteResult
-import com.vui.vaporwave.data.tagging.MetadataFields
-import com.vui.vaporwave.data.tagging.TagSaveResult
-import com.vui.vaporwave.model.AlbumSummary
-import com.vui.vaporwave.model.ArtistSummary
 import com.vui.vaporwave.model.AudioTrack
-import com.vui.vaporwave.model.CustomThemeSettings
 import com.vui.vaporwave.model.ExtendedTrackMetadata
-import com.vui.vaporwave.model.GenreSummary
 import com.vui.vaporwave.model.LyricsResult
-import com.vui.vaporwave.model.PlayStat
-import com.vui.vaporwave.model.Playlist
 import com.vui.vaporwave.model.QueueEntry
-import com.vui.vaporwave.model.RecentAudioEntry
-import com.vui.vaporwave.model.ThemeMode
-import com.vui.vaporwave.model.buildAlbumSummaries
-import com.vui.vaporwave.model.buildArtistSummaries
-import com.vui.vaporwave.model.buildGenreSummaries
-import com.vui.vaporwave.model.filterTracks
-import com.vui.vaporwave.model.rankPlayHistory
-import com.vui.vaporwave.model.selectRecentlyAdded
 import com.vui.vaporwave.service.VaporwavePlaybackService
-import kotlinx.coroutines.CancellableContinuation
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.vui.vaporwave.ui.state.LibraryState
+import com.vui.vaporwave.ui.state.MetadataEditing
+import com.vui.vaporwave.ui.state.NavigationState
+import com.vui.vaporwave.ui.state.ThemeSettings
+import com.vui.vaporwave.ui.state.UserData
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
-
-enum class AppDestination {
-    LIBRARY,
-    FILES,
-    EFFECTS,
-    SETTINGS
-}
-
-sealed class MetadataSaveState {
-    object Idle : MetadataSaveState()
-    object Saving : MetadataSaveState()
-    data class Done(val successCount: Int, val totalCount: Int) : MetadataSaveState()
-    data class Error(val message: String) : MetadataSaveState()
-}
 
 // A track only counts toward play stats (Most Played, Recently Played) once it's been the
 // active media item for this long -- otherwise quickly skipping through a queue inflates play
@@ -86,242 +50,92 @@ sealed class MetadataSaveState {
 private const val PLAY_CREDIT_DELAY_MS = 20_000L
 
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
-
     private val repository = MusicRepository(application)
 
+    val theme = ThemeSettings(viewModelScope, repository)
+    val navigation = NavigationState(viewModelScope, repository)
+    val userData = UserData(viewModelScope, repository)
+    val library = LibraryState(
+        viewModelScope,
+        navigation.debouncedSearchQuery,
+        userData.favouriteTrackIds,
+        userData.playStats
+    )
+    val metadata = MetadataEditing(application, viewModelScope, repository) { loadTracks(force = true) }
+
     private var controllerFuture: ListenableFuture<MediaController>? = null
+
     private var mediaController: MediaController? = null
 
-    private val _allTracks = MutableStateFlow<List<AudioTrack>>(emptyList())
-    val allTracks: StateFlow<List<AudioTrack>> = _allTracks.asStateFlow()
-
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
-
-    // Every derived flow below runs its filtering/grouping/sorting on Dispatchers.Default rather
-    // than viewModelScope's main dispatcher -- these are full-library passes, and on a large
-    // library doing them on the main thread janks the frame that triggered them.
-    // Non-blank queries are debounced (so rapid typing doesn't trigger a full-library scan per
-    // keystroke) but the blank case emits immediately, so clearing the search and the initial
-    // library load are never held up by the 250ms delay.
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val debouncedSearchQuery = _searchQuery.transformLatest { query ->
-        if (query.isNotEmpty()) {
-            delay(250)
-        }
-        emit(query)
-    }
-
-    val filteredTracks: StateFlow<List<AudioTrack>> = combine(_allTracks, debouncedSearchQuery, ::filterTracks)
-        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
     private val _currentTrack = MutableStateFlow<AudioTrack?>(null)
+
     val currentTrack: StateFlow<AudioTrack?> = _currentTrack.asStateFlow()
 
     // Null means "no synced lyrics for the current track" (no .lrc found, unreadable, or empty
     // once parsed) -- re-resolved by the currentTrack collector below every time the playing
     // track's id actually changes.
     private val _lyrics = MutableStateFlow<LyricsResult?>(null)
+
     val lyrics: StateFlow<LyricsResult?> = _lyrics.asStateFlow()
 
     // Null until the user grants a folder via Settings' "Lyrics Folder Access" -- see
     // MusicRepository.fetchLyrics's SAF fallback for why this exists at all.
     private val _lyricsTreeUri = MutableStateFlow<Uri?>(null)
+
     val lyricsTreeUri: StateFlow<Uri?> = _lyricsTreeUri.asStateFlow()
 
     private val _isPlaying = MutableStateFlow(false)
+
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
     private val _playbackPosition = MutableStateFlow(0L)
+
     val playbackPosition: StateFlow<Long> = _playbackPosition.asStateFlow()
 
     private val _duration = MutableStateFlow(0L)
+
     val duration: StateFlow<Long> = _duration.asStateFlow()
 
     private val _playbackSpeed = MutableStateFlow(1.0f)
+
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
 
     private val _playbackPitch = MutableStateFlow(1.0f)
+
     val playbackPitch: StateFlow<Float> = _playbackPitch.asStateFlow()
 
     private val _isSlowedAndReverb = MutableStateFlow(false)
+
     val isSlowedAndReverb: StateFlow<Boolean> = _isSlowedAndReverb.asStateFlow()
 
     // The real android.media.audiofx.Equalizer lives in VaporwavePlaybackService (it has to --
     // see that file's comment), so these two just mirror the last enabled/gain state requested
     // and are sent across to the service via a custom session command in setEqualizer().
     private val _isEqEnabled = MutableStateFlow(false)
+
     val isEqEnabled: StateFlow<Boolean> = _isEqEnabled.asStateFlow()
 
     // Empty until either a saved value loads or the UI (which is the only side that knows the
     // device's real band count) sets an initial flat curve.
     private val _eqBandGains = MutableStateFlow<List<Float>>(emptyList())
+
     val eqBandGains: StateFlow<List<Float>> = _eqBandGains.asStateFlow()
 
     private val _repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
+
     val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
 
     // The playback queue in the order it will play (shuffled order while shuffle is on), rebuilt
     // from the player's own timeline whenever that, the shuffle mode or the current item changes.
     private val _queue = MutableStateFlow<List<QueueEntry>>(emptyList())
+
     private var nextQueueUid = 1L
+
     val queue: StateFlow<List<QueueEntry>> = _queue.asStateFlow()
 
     private val _isShuffleEnabled = MutableStateFlow(false)
+
     val isShuffleEnabled: StateFlow<Boolean> = _isShuffleEnabled.asStateFlow()
-
-    private val _currentDestination = MutableStateFlow(AppDestination.LIBRARY)
-    val currentDestination: StateFlow<AppDestination> = _currentDestination.asStateFlow()
-
-    private val _currentLibraryTab = MutableStateFlow(LibraryTab.TRACKS)
-    val currentLibraryTab: StateFlow<LibraryTab> = _currentLibraryTab.asStateFlow()
-
-    // Seeded from disk by loadPersistedState() rather than inline, so constructing the ViewModel
-    // (which happens during Activity startup) never blocks on SharedPreferences I/O.
-    private val _showSwipeHint = MutableStateFlow(false)
-    val showSwipeHint: StateFlow<Boolean> = _showSwipeHint.asStateFlow()
-
-    private val _isNowPlayingExpanded = MutableStateFlow(false)
-    val isNowPlayingExpanded: StateFlow<Boolean> = _isNowPlayingExpanded.asStateFlow()
-
-    private val _isSearchOpen = MutableStateFlow(false)
-    val isSearchOpen: StateFlow<Boolean> = _isSearchOpen.asStateFlow()
-
-    // Seeded from disk by loadPersistedState(). Most-recent-first; committed (see closeSearch())
-    // rather than on every keystroke, so this holds completed searches, not typing noise.
-    private val _searchHistory = MutableStateFlow<List<String>>(emptyList())
-    val searchHistory: StateFlow<List<String>> = _searchHistory.asStateFlow()
-
-    // Bumped on every openSearch() call, so the search card can key its one-off "pick a random
-    // placeholder" logic on this instead of on its own composition lifetime -- AnimatedVisibility
-    // can keep the card's composition alive across a close immediately followed by a reopen (the
-    // exit transition hasn't finished tearing it down yet), which otherwise meant the placeholder
-    // never actually re-rolled and looked stuck on the same line every time.
-    private val _searchOpenSequence = MutableStateFlow(0)
-    val searchOpenSequence: StateFlow<Int> = _searchOpenSequence.asStateFlow()
-
-    // A real back stack (not just a single nullable value): opening an album from inside an
-    // artist's Albums tab pushes on top of that artist entry rather than replacing it, so
-    // closing it pops back to the artist -- at whichever tab it was showing -- instead of
-    // closing the whole overlay outright.
-    private val _libraryDetailStack = MutableStateFlow<List<LibraryDetail>>(emptyList())
-    val libraryDetailStack: StateFlow<List<LibraryDetail>> = _libraryDetailStack.asStateFlow()
-
-    // Seeded synchronously from disk right here, not via loadPersistedState()'s usual async
-    // load -- MainActivity reads these two (through VaporwaveTheme) on its very first
-    // composition, which happens before that async load would otherwise have resolved. Without
-    // a synchronous seed, that first frame briefly rendered whatever hardcoded default was
-    // written here regardless of what the user actually had saved -- a flash of the wrong theme
-    // (dark + Neon) right at launch.
-    private val _useVaporwaveTheme = MutableStateFlow(repository.theme.useVaporwaveThemeSync())
-    val useVaporwaveTheme: StateFlow<Boolean> = _useVaporwaveTheme.asStateFlow()
-
-    private val _themeMode = MutableStateFlow(repository.theme.themeModeSync())
-    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
-
-    private val _useMaterialYou = MutableStateFlow(false)
-    val useMaterialYou: StateFlow<Boolean> = _useMaterialYou.asStateFlow()
-
-    private val _useOledBlack = MutableStateFlow(false)
-    val useOledBlack: StateFlow<Boolean> = _useOledBlack.asStateFlow()
-
-    // The custom theme colour, read synchronously so the very first frame already has it (same
-    // reasoning as the theme flags above), plus the last few colours used in the picker.
-    private val _customTheme = MutableStateFlow(repository.theme.loadCustomTheme())
-    val customTheme: StateFlow<CustomThemeSettings> = _customTheme.asStateFlow()
-
-    private val _recentColors = MutableStateFlow(repository.theme.loadRecentColors())
-    val recentColors: StateFlow<List<Int>> = _recentColors.asStateFlow()
-
-    // The one-line note shown under Album Art Colors while a custom theme colour is active (Now
-    // Playing keeps using the artwork's colours rather than the theme colour). Shown on at most two
-    // visits to Settings, and only while the situation it describes is true.
-    private val _artworkColorsNoteVisible = MutableStateFlow(false)
-    val artworkColorsNoteVisible: StateFlow<Boolean> = _artworkColorsNoteVisible.asStateFlow()
-    private var artworkNoteCountedThisVisit = false
-
-    // Tints Now Playing with the playing song's artwork colour. On until the saved value loads.
-    private val _useArtworkColors = MutableStateFlow(true)
-    val useArtworkColors: StateFlow<Boolean> = _useArtworkColors.asStateFlow()
-
-    private val _skipSplashScreen = MutableStateFlow(false)
-    val skipSplashScreen: StateFlow<Boolean> = _skipSplashScreen.asStateFlow()
-
-    private val _favouriteTrackIds = MutableStateFlow<Set<Long>>(emptySet())
-    val favouriteTrackIds: StateFlow<Set<Long>> = _favouriteTrackIds.asStateFlow()
-
-    val favouriteTracks: StateFlow<List<AudioTrack>> = combine(_allTracks, _favouriteTrackIds) { tracks, ids ->
-        tracks.filter { ids.contains(it.id) }
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
-    private val _playlists = MutableStateFlow<List<Playlist>>(emptyList())
-    val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
-
-    // Files opened via the Files page's SAF picker (or an incoming "Open with" intent) --
-    // separate from playStats/recentlyPlayedTracks above, which only cover the scanned
-    // MediaStore library. Newest first, capped in recordRecentlyOpenedFile.
-    private val _recentlyOpenedFiles = MutableStateFlow<List<RecentAudioEntry>>(emptyList())
-    val recentlyOpenedFiles: StateFlow<List<RecentAudioEntry>> = _recentlyOpenedFiles.asStateFlow()
-
-    private val _playlistPickerTarget = MutableStateFlow<AudioTrack?>(null)
-    val playlistPickerTarget: StateFlow<AudioTrack?> = _playlistPickerTarget.asStateFlow()
-
-    /** Id of the playlist whose "choose artwork" track picker is currently open, if any. */
-    private val _artworkPickerPlaylistId = MutableStateFlow<Long?>(null)
-    val artworkPickerPlaylistId: StateFlow<Long?> = _artworkPickerPlaylistId.asStateFlow()
-
-    private val _trackDetailsTarget = MutableStateFlow<AudioTrack?>(null)
-    val trackDetailsTarget: StateFlow<AudioTrack?> = _trackDetailsTarget.asStateFlow()
-
-    private val _metadataEditTarget = MutableStateFlow<MetadataEditTarget?>(null)
-    val metadataEditTarget: StateFlow<MetadataEditTarget?> = _metadataEditTarget.asStateFlow()
-
-    private val _metadataSaveState = MutableStateFlow<MetadataSaveState>(MetadataSaveState.Idle)
-    val metadataSaveState: StateFlow<MetadataSaveState> = _metadataSaveState.asStateFlow()
-
-    // Surfaced to MainActivity, which is the only place that can actually launch an IntentSender
-    // (createWriteRequest's consent dialog, or the recoverable-access dialog Android hands back
-    // when a write is denied) -- the coroutine driving saveMetadata suspends on
-    // writeRequestContinuation until MainActivity reports back via onWriteRequestResult.
-    private val _pendingWriteRequest = MutableStateFlow<IntentSenderRequest?>(null)
-    val pendingWriteRequest: StateFlow<IntentSenderRequest?> = _pendingWriteRequest.asStateFlow()
-    private var writeRequestContinuation: CancellableContinuation<Boolean>? = null
-
-    val albums: StateFlow<List<AlbumSummary>> = _allTracks.map(::buildAlbumSummaries)
-        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
-    val artists: StateFlow<List<ArtistSummary>> = _allTracks.map(::buildArtistSummaries)
-        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
-    // Not exposed publicly: the UI only ever consumes the mostPlayed/recentlyPlayed views below.
-    private val playStats = MutableStateFlow<Map<Long, PlayStat>>(emptyMap())
-
-    // Genres, each with the cover of its most played track (see buildGenreSummaries).
-    val genres: StateFlow<List<GenreSummary>> = combine(_allTracks, playStats) { tracks, stats ->
-        buildGenreSummaries(tracks, stats)
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
-    val recentlyAddedTracks: StateFlow<List<AudioTrack>> = _allTracks.map(::selectRecentlyAdded)
-        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
-    // mostPlayedTracks/recentlyPlayedTracks computed together as one Dispatchers.Default
-    // dispatch instead of two independent ones -- both are just different sort orders over the
-    // exact same filter/lookup work against tracks+playStats, so running them as two separate
-    // combine(...).flowOn(Default) chains did that filtering work twice concurrently. That
-    // redundancy matters most right at cold start, when it's competing with the initial
-    // MediaStore scan and the album/artist grouping passes for the same thread pool.
-    private val playHistoryLists: StateFlow<Pair<List<AudioTrack>, List<AudioTrack>>> =
-        combine(_allTracks, playStats, ::rankPlayHistory)
-            .flowOn(Dispatchers.Default)
-            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList<AudioTrack>() to emptyList())
-
-    val mostPlayedTracks: StateFlow<List<AudioTrack>> = playHistoryLists
-        .map { it.first }
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
-    val recentlyPlayedTracks: StateFlow<List<AudioTrack>> = playHistoryLists
-        .map { it.second }
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private var progressJob: Job? = null
 
@@ -330,28 +144,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     // Cancelled and restarted on every transition; a track that's skipped away from before the
     // delay elapses never gets credited at all.
     private var pendingPlayCreditJob: Job? = null
+
     private var loadJob: Job? = null
+
     private var hasLoadedTracks = false
+
     private var currentPlaylist: List<AudioTrack> = emptyList()
-
-    // Kept in lockstep with every _allTracks.value write (see setAllTracks) so
-    // onMediaItemTransition can resolve the playing track by stable numeric id in O(1)
-    // instead of linear-scanning and string-comparing content URIs.
-    private var trackById: Map<Long, AudioTrack> = emptyMap()
-
-    // Files opened via openAndPlayUri (SAF picker / "Open with") deliberately never go into
-    // _allTracks -- unlike the scanned MediaStore library, they're not something the user chose
-    // to add to their library, just a file they opened once, and mixing them in polluted the
-    // Tracks/Albums/Artists tabs with one-off external files. This is the fallback
-    // onMediaItemTransition needs so those files are still resolvable by id once playing (a
-    // "Recently Opened Audio" re-open, or a skip landing back on one), same as trackById above
-    // does for the real library.
-    private val externalTrackById = mutableMapOf<Long, AudioTrack>()
-
-    private fun setAllTracks(tracks: List<AudioTrack>) {
-        _allTracks.value = tracks
-        trackById = tracks.associateBy { it.id }
-    }
 
     init {
         connectToService()
@@ -377,22 +175,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Seeds favourites, playlists, play stats and the swipe hint from disk, off the main thread. */
+    /** Seeds the persisted state from disk, off the main thread. */
     private fun loadPersistedState() {
         viewModelScope.launch {
-            _favouriteTrackIds.value = repository.library.loadFavouriteIds()
-            _playlists.value = repository.library.loadPlaylists()
-            playStats.value = repository.library.loadPlayStats()
-            _showSwipeHint.value = !repository.theme.hasSeenSwipeHint()
-            _recentlyOpenedFiles.value = repository.library.loadRecentlyOpenedFiles()
-            _searchHistory.value = repository.library.loadSearchHistory()
-            // useVaporwaveTheme/themeMode are NOT re-read here -- both StateFlows are already
-            // seeded synchronously from the same prefs at construction time (see their
-            // declarations above), so re-reading here would just be a redundant duplicate load.
-            _useMaterialYou.value = repository.theme.loadUseMaterialYou()
-            _useOledBlack.value = repository.theme.loadUseOledBlack()
-            _useArtworkColors.value = repository.theme.loadUseArtworkColors()
-            _skipSplashScreen.value = repository.theme.loadSkipSplashScreen()
+            userData.loadPersisted()
+            navigation.loadPersisted()
+            theme.loadPersisted()
             _isEqEnabled.value = repository.playback.loadEqEnabled()
             repository.playback.loadEqBandGains()?.let { _eqBandGains.value = it }
             sendEqualizerStateToService()
@@ -413,8 +201,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun restoreLastPlayedTrackIfNeeded() {
         if (_currentTrack.value != null) return
-        val lastPlayedId = playStats.value.values.maxByOrNull { it.lastPlayedAt }?.trackId ?: return
-        val track = trackById[lastPlayedId] ?: externalTrackById[lastPlayedId] ?: return
+        val lastPlayedId = userData.playStats.value.values.maxByOrNull { it.lastPlayedAt }?.trackId ?: return
+        val track = library.trackById[lastPlayedId] ?: library.externalTrackById[lastPlayedId] ?: return
         _currentTrack.value = track
     }
 
@@ -504,7 +292,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val trackId = mediaItem?.mediaId?.toLongOrNull()
-                val track = trackId?.let { trackById[it] ?: externalTrackById[it] }
+                val track = trackId?.let { library.trackById[it] ?: library.externalTrackById[it] }
                 _currentTrack.value = track
                 refreshQueue(player)
                 _duration.value = player.duration.coerceAtLeast(0L)
@@ -512,7 +300,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 pendingPlayCreditJob = track?.let {
                     viewModelScope.launch {
                         delay(PLAY_CREDIT_DELAY_MS)
-                        recordPlay(it.id)
+                        userData.recordPlay(it.id)
                     }
                 }
             }
@@ -539,7 +327,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Resolves _currentTrack from whatever the session is already sitting on, same id lookup
-     * onMediaItemTransition uses -- but with a fallback: trackById/externalTrackById may still be
+     * onMediaItemTransition uses -- but with a fallback: library.trackById/library.externalTrackById may still be
      * empty at connect time (the library scan runs concurrently in loadTracks() and can finish
      * either before or after this), so build a placeholder directly from the media item's own
      * embedded metadata (set when it was originally queued) rather than showing nothing. Once the
@@ -556,7 +344,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun trackForMediaItem(mediaItem: MediaItem, durationMs: Long): AudioTrack? {
         val trackId = mediaItem.mediaId.toLongOrNull() ?: return null
-        val known = trackById[trackId] ?: externalTrackById[trackId]
+        val known = library.trackById[trackId] ?: library.externalTrackById[trackId]
         if (known != null) return known
         val metadata = mediaItem.mediaMetadata
         return AudioTrack(
@@ -665,19 +453,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun recordPlay(trackId: Long) {
-        val existing = playStats.value[trackId]
-        val updated = playStats.value + (
-            trackId to PlayStat(
-                trackId = trackId,
-                playCount = (existing?.playCount ?: 0) + 1,
-                lastPlayedAt = System.currentTimeMillis()
-            )
-            )
-        playStats.value = updated
-        viewModelScope.launch { repository.library.savePlayStats(updated) }
-    }
-
     private fun stopProgressTracker() {
         progressJob?.cancel()
         progressJob = null
@@ -707,7 +482,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun applyLoadedTracks(tracks: List<AudioTrack>) {
-        setAllTracks(tracks)
+        library.setAllTracks(tracks)
         val existing = _currentTrack.value
         if (existing == null) {
             // Not "default to tracks.first()" (an arbitrary track the user never picked) --
@@ -717,9 +492,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             // Upgrades a placeholder built from the session's own bare metadata (see
             // restoreCurrentTrackFromPlayer -- the scan may not have finished yet when the
-            // MediaController connected) to the real, richer AudioTrack now that trackById is
+            // MediaController connected) to the real, richer AudioTrack now that library.trackById is
             // actually populated. A no-op once it's already that same object.
-            trackById[existing.id]?.let { richer ->
+            library.trackById[existing.id]?.let { richer ->
                 if (richer !== existing) _currentTrack.value = richer
             }
         }
@@ -743,7 +518,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun playTrack(track: AudioTrack, playlist: List<AudioTrack> = _allTracks.value) {
+    fun playTrack(track: AudioTrack, playlist: List<AudioTrack> = library.allTracks.value) {
         loadQueue(track, playlist, play = true)
     }
 
@@ -756,7 +531,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         val controller = mediaController ?: return
         if (controller.mediaItemCount > 0) return
         val track = _currentTrack.value ?: return
-        val library = _allTracks.value
+        val library = library.allTracks.value
         loadQueue(track, if (library.any { it.id == track.id }) library else listOf(track), play = false)
     }
 
@@ -933,198 +708,17 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val track = repository.resolver.resolveTrackFromUri(uri)
             if (track != null) {
-                // Deliberately NOT merged into _allTracks -- see externalTrackById's doc above.
-                externalTrackById[track.id] = track
-                recordRecentlyOpenedFile(uri, track.title, track.artworkUri, track.sizeBytes)
+                // Deliberately NOT merged into _allTracks -- see library.externalTrackById's doc above.
+                library.externalTrackById[track.id] = track
+                userData.recordRecentlyOpenedFile(uri, track.title, track.artworkUri, track.sizeBytes)
                 // Wait for the MediaController to finish connecting so a cold-start "open with"
                 // launch doesn't silently drop playback if metadata resolution wins the race.
                 awaitMediaController()
                 playTrack(track, listOf(track))
-                _isNowPlayingExpanded.value = true
+                navigation.setNowPlayingExpanded(true)
             }
         }
     }
-
-    /**
-     * Records (or re-bumps) a "Recently Opened Audio" entry for the Files page. Separate from
-     * playStats: this fires whenever a file is *opened* via SAF/"Open with" (regardless of
-     * whether MediaStore ever indexes it), not on every play of an already-library track.
-     */
-    private fun recordRecentlyOpenedFile(uri: Uri, title: String, artworkUri: Uri?, sizeBytes: Long) {
-        val deduped = _recentlyOpenedFiles.value.filter { it.uri != uri }
-        val newEntry = RecentAudioEntry(
-            uri = uri,
-            title = title,
-            openedAtMs = System.currentTimeMillis(),
-            artworkUri = artworkUri,
-            sizeBytes = sizeBytes
-        )
-        val updated = (listOf(newEntry) + deduped).take(20)
-        _recentlyOpenedFiles.value = updated
-        viewModelScope.launch { repository.library.saveRecentlyOpenedFiles(updated) }
-    }
-
-    /**
-     * Forgets one "Recently Opened Audio" entry (Files page delete button). Only removes it from
-     * this list -- the real file on disk/SD card/USB is never touched.
-     */
-    fun removeRecentlyOpenedFile(uri: Uri) {
-        val updated = _recentlyOpenedFiles.value.filter { it.uri != uri }
-        _recentlyOpenedFiles.value = updated
-        viewModelScope.launch { repository.library.saveRecentlyOpenedFiles(updated) }
-    }
-
-    fun setSearchQuery(query: String) {
-        _searchQuery.value = query
-    }
-
-    fun openSearch() {
-        _isSearchOpen.value = true
-        _searchOpenSequence.value++
-    }
-
-    /** Closes the search card and clears the query so the library isn't left filtered behind it. */
-    fun closeSearch() {
-        commitSearchHistory(_searchQuery.value)
-        _isSearchOpen.value = false
-        _searchQuery.value = ""
-    }
-
-    // Committed on close (not per keystroke) -- most-recent-first, deduped case-insensitively so
-    // re-searching something already in the list just bumps it to the top instead of showing
-    // twice, capped so this can't grow without bound over the life of an install.
-    private fun commitSearchHistory(query: String) {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) return
-        val updated = (listOf(trimmed) + _searchHistory.value.filterNot { it.equals(trimmed, ignoreCase = true) })
-            .take(20)
-        _searchHistory.value = updated
-        viewModelScope.launch { repository.library.saveSearchHistory(updated) }
-    }
-
-    fun removeSearchHistoryEntry(query: String) {
-        val updated = _searchHistory.value.filterNot { it == query }
-        _searchHistory.value = updated
-        viewModelScope.launch { repository.library.saveSearchHistory(updated) }
-    }
-
-    fun clearSearchHistory() {
-        _searchHistory.value = emptyList()
-        viewModelScope.launch { repository.library.saveSearchHistory(emptyList()) }
-    }
-
-    fun openLibraryDetail(detail: LibraryDetail) {
-        _libraryDetailStack.value = _libraryDetailStack.value + detail
-    }
-
-    /** Replaces the whole detail stack (used to put it back after a page was opened over it). */
-    fun setLibraryDetailStack(stack: List<LibraryDetail>) {
-        _libraryDetailStack.value = stack
-    }
-
-    /** Pops the top of the stack -- closes the overlay outright only once it empties out. */
-    fun closeLibraryDetail() {
-        _libraryDetailStack.value = _libraryDetailStack.value.dropLast(1)
-    }
-
-    /** Updates the tab index recorded on the top-of-stack artist entry, if there is one. */
-    fun setDestination(destination: AppDestination) {
-        _currentDestination.value = destination
-    }
-
-    fun setCurrentLibraryTab(tab: LibraryTab) {
-        _currentLibraryTab.value = tab
-    }
-
-    fun dismissSwipeHint() {
-        if (_showSwipeHint.value) {
-            _showSwipeHint.value = false
-            viewModelScope.launch { repository.theme.setSeenSwipeHint() }
-        }
-    }
-
-    fun setNowPlayingExpanded(expanded: Boolean) {
-        _isNowPlayingExpanded.value = expanded
-    }
-
-    fun setUseVaporwaveTheme(useVaporwave: Boolean) {
-        _useVaporwaveTheme.value = useVaporwave
-        viewModelScope.launch { repository.theme.saveUseVaporwaveTheme(useVaporwave) }
-    }
-
-    fun setThemeMode(mode: ThemeMode) {
-        _themeMode.value = mode
-        viewModelScope.launch { repository.theme.saveThemeMode(mode) }
-    }
-
-    fun setUseMaterialYou(enabled: Boolean) {
-        _useMaterialYou.value = enabled
-        viewModelScope.launch { repository.theme.saveUseMaterialYou(enabled) }
-    }
-
-    fun saveCustomTheme(settings: CustomThemeSettings) {
-        _customTheme.value = settings
-        repository.theme.saveCustomTheme(settings)
-        val recents = (listOfNotNull(settings.lightColor, settings.darkColor) + _recentColors.value)
-            .distinct()
-            .take(9)
-        _recentColors.value = recents
-        repository.theme.saveRecentColors(recents)
-    }
-
-    /**
-     * Called whenever it might matter: [active] is whether the situation the note describes holds
-     * right now, [onSettings] whether the Settings page is the one on screen. The first time per
-     * visit that both are true it counts as a showing (two in total, ever); leaving Settings ends the
-     * visit.
-     */
-    fun updateArtworkColorsNote(active: Boolean, onSettings: Boolean) {
-        if (!onSettings) {
-            artworkNoteCountedThisVisit = false
-            _artworkColorsNoteVisible.value = false
-            return
-        }
-        if (!active) {
-            _artworkColorsNoteVisible.value = false
-            return
-        }
-        if (!artworkNoteCountedThisVisit) {
-            artworkNoteCountedThisVisit = true
-            val shown = repository.theme.loadArtworkNoteShows()
-            if (shown < 2) {
-                repository.theme.saveArtworkNoteShows(shown + 1)
-                _artworkColorsNoteVisible.value = true
-            }
-        }
-    }
-
-    fun dismissArtworkColorsNote() {
-        _artworkColorsNoteVisible.value = false
-    }
-
-    fun setUseArtworkColors(enabled: Boolean) {
-        _useArtworkColors.value = enabled
-        viewModelScope.launch { repository.theme.saveUseArtworkColors(enabled) }
-    }
-
-    fun setUseOledBlack(enabled: Boolean) {
-        _useOledBlack.value = enabled
-        viewModelScope.launch { repository.theme.saveUseOledBlack(enabled) }
-    }
-
-    fun setSkipSplashScreen(enabled: Boolean) {
-        _skipSplashScreen.value = enabled
-        viewModelScope.launch { repository.theme.saveSkipSplashScreen(enabled) }
-    }
-
-    /** See MusicRepository.skipSplashScreenSync's doc -- needed before MainActivity's first frame. */
-    fun skipSplashScreenSync(): Boolean = repository.theme.skipSplashScreenSync()
-
-    /** See MusicRepository.themeModeSync's doc -- used to compute the launch window background. */
-    fun themeModeSync(): ThemeMode = repository.theme.themeModeSync()
-
-    /** See MusicRepository.useOledBlackSync's doc -- used to compute the launch window background. */
-    fun useOledBlackSync(): Boolean = repository.theme.useOledBlackSync()
 
     fun setEqualizer(enabled: Boolean, gains: List<Float>) {
         _isEqEnabled.value = enabled
@@ -1163,126 +757,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggleFavourite(trackId: Long) {
-        val updated = _favouriteTrackIds.value.toMutableSet()
-        if (!updated.add(trackId)) {
-            updated.remove(trackId)
-        }
-        _favouriteTrackIds.value = updated
-        viewModelScope.launch { repository.library.saveFavouriteIds(updated) }
-    }
-
-    fun openPlaylistPicker(track: AudioTrack) {
-        _playlistPickerTarget.value = track
-    }
-
-    fun dismissPlaylistPicker() {
-        _playlistPickerTarget.value = null
-    }
-
-    fun openTrackDetails(track: AudioTrack) {
-        _trackDetailsTarget.value = track
-    }
-
-    fun closeTrackDetails() {
-        _trackDetailsTarget.value = null
-    }
-
     /** On-demand fetch backing Track Details' Genre/Recording Date/Path -- see [MusicRepository.fetchExtendedMetadata]. */
     suspend fun fetchExtendedMetadata(track: AudioTrack): ExtendedTrackMetadata = repository.resolver.fetchExtendedMetadata(track)
-
-    fun openMetadataEditor(target: MetadataEditTarget) {
-        _metadataEditTarget.value = target
-    }
-
-    fun closeMetadataEditor() {
-        _metadataEditTarget.value = null
-        _metadataSaveState.value = MetadataSaveState.Idle
-    }
-
-    fun resetMetadataSaveState() {
-        _metadataSaveState.value = MetadataSaveState.Idle
-    }
-
-    /**
-     * Writes [fields] into the file(s) behind [target] -- one track, or (for an album/artist edit)
-     * every track under it. Requests write access first where the platform supports asking for it
-     * up front (API 30+'s createWriteRequest), and otherwise falls back to the per-file recoverable
-     * access prompt Android hands back when a write is denied (API 29). Either way the actual
-     * IntentSender launch has to happen from MainActivity (only an Activity can do that), so this
-     * suspends on [pendingWriteRequest] being resolved via [onWriteRequestResult].
-     */
-    fun saveMetadata(target: MetadataEditTarget, fields: MetadataFields) {
-        viewModelScope.launch {
-            _metadataSaveState.value = MetadataSaveState.Saving
-            val tracks = when (target) {
-                is MetadataEditTarget.Track -> listOf(target.track)
-                is MetadataEditTarget.Album -> target.tracks
-            }
-            val uris = tracks.mapNotNull { it.contentUri }
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && uris.isNotEmpty()) {
-                val pending = MediaStore.createWriteRequest(getApplication<Application>().contentResolver, uris)
-                val granted = awaitIntentSender(pending.intentSender)
-                if (!granted) {
-                    _metadataSaveState.value = MetadataSaveState.Error("Permission denied")
-                    return@launch
-                }
-            }
-
-            var successCount = 0
-            var lastError: String? = null
-            for (track in tracks) {
-                // An album batch edit only ever changes the fields shared across the whole album --
-                // title and track/disc number are always that one track's own. Without this,
-                // saving with those fields left blank in the editor (they're hidden there for
-                // exactly this reason) would blank those tags on every track in the album instead
-                // of leaving them alone.
-                val perTrackFields = when (target) {
-                    is MetadataEditTarget.Track -> fields
-
-                    is MetadataEditTarget.Album -> fields.copy(
-                        title = track.title,
-                        trackNumber = track.trackNumber,
-                        discNumber = track.discNumber
-                    )
-                }
-                var result = repository.editor.saveTrackMetadata(track, perTrackFields)
-                if (result is TagSaveResult.NeedsPermission) {
-                    val granted = awaitIntentSender(result.intentSender)
-                    result = if (granted) {
-                        repository.editor.saveTrackMetadata(track, perTrackFields)
-                    } else {
-                        TagSaveResult.Failure("${track.title}: permission denied")
-                    }
-                }
-                when (result) {
-                    is TagSaveResult.Success -> successCount++
-                    is TagSaveResult.Failure -> lastError = result.message
-                    is TagSaveResult.NeedsPermission -> lastError = "${track.title}: permission denied"
-                }
-            }
-
-            if (successCount > 0) loadTracks(force = true)
-            _metadataSaveState.value = when {
-                lastError == null -> MetadataSaveState.Done(successCount, tracks.size)
-                successCount > 0 -> MetadataSaveState.Error("Saved $successCount of ${tracks.size} -- $lastError")
-                else -> MetadataSaveState.Error(lastError)
-            }
-        }
-    }
-
-    /** Called by MainActivity once it's launched the IntentSender from [pendingWriteRequest] and gotten a result. */
-    fun onWriteRequestResult(granted: Boolean) {
-        _pendingWriteRequest.value = null
-        writeRequestContinuation?.let { if (it.isActive) it.resume(granted) { _, _, _ -> } }
-        writeRequestContinuation = null
-    }
-
-    private suspend fun awaitIntentSender(intentSender: android.content.IntentSender): Boolean = suspendCancellableCoroutine { continuation ->
-        writeRequestContinuation = continuation
-        _pendingWriteRequest.value = IntentSenderRequest.Builder(intentSender).build()
-    }
 
     /**
      * Deletes [track]'s file, asking for write access first if it's needed -- see
@@ -1294,14 +770,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             var result = repository.editor.deleteTrack(track)
             if (result is TrackDeleteResult.NeedsPermission) {
-                val granted = awaitIntentSender(result.intentSender)
+                val granted = metadata.awaitIntentSender(result.intentSender)
                 result = if (granted) repository.editor.deleteTrack(track) else TrackDeleteResult.Failure("Permission denied")
             }
             when (result) {
                 is TrackDeleteResult.Success -> {
                     if (_currentTrack.value?.id == track.id) {
                         skipToNext()
-                        setNowPlayingExpanded(false)
+                        navigation.setNowPlayingExpanded(false)
                     }
                     loadTracks(force = true)
                 }
@@ -1313,63 +789,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 is TrackDeleteResult.NeedsPermission -> Unit // unreachable: retried above
             }
         }
-    }
-
-    /**
-     * Creates a new playlist and adds the pending track to it -- unless a playlist with the same
-     * name (case-insensitive) already exists, in which case the track is added to that existing
-     * one instead. The picker dialog already disables its own "Create" button on a duplicate name,
-     * so this is really only a safety net for anything that calls straight through without going
-     * via that UI.
-     */
-    fun createPlaylistAndAddTrack(name: String) {
-        val track = _playlistPickerTarget.value ?: return
-        val trimmedName = name.trim().ifBlank { "New Playlist" }
-        val existing = _playlists.value.firstOrNull { it.name.equals(trimmedName, ignoreCase = true) }
-        if (existing != null) {
-            addTrackToPlaylist(existing.id)
-            return
-        }
-        val newPlaylist = Playlist(
-            id = System.currentTimeMillis(),
-            name = trimmedName,
-            trackIds = listOf(track.id)
-        )
-        val updated = _playlists.value + newPlaylist
-        _playlists.value = updated
-        viewModelScope.launch { repository.library.savePlaylists(updated) }
-        _playlistPickerTarget.value = null
-    }
-
-    fun addTrackToPlaylist(playlistId: Long) {
-        val track = _playlistPickerTarget.value ?: return
-        val updated = _playlists.value.map { playlist ->
-            if (playlist.id == playlistId && !playlist.trackIds.contains(track.id)) {
-                playlist.copy(trackIds = playlist.trackIds + track.id)
-            } else {
-                playlist
-            }
-        }
-        _playlists.value = updated
-        viewModelScope.launch { repository.library.savePlaylists(updated) }
-        _playlistPickerTarget.value = null
-    }
-
-    fun openArtworkPicker(playlistId: Long) {
-        _artworkPickerPlaylistId.value = playlistId
-    }
-
-    fun dismissArtworkPicker() {
-        _artworkPickerPlaylistId.value = null
-    }
-
-    fun setPlaylistArtwork(playlistId: Long, trackId: Long) {
-        val updated = _playlists.value.map { playlist ->
-            if (playlist.id == playlistId) playlist.copy(artworkTrackId = trackId) else playlist
-        }
-        _playlists.value = updated
-        viewModelScope.launch { repository.library.savePlaylists(updated) }
-        _artworkPickerPlaylistId.value = null
     }
 
     override fun onCleared() {

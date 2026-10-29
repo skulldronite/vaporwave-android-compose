@@ -46,14 +46,14 @@ fun LibraryDetailPage(
 ) {
     val context = LocalContext.current
     val currentTrack by viewModel.currentTrack.collectAsStateWithLifecycle()
-    val allTracks by viewModel.allTracks.collectAsStateWithLifecycle()
-    val artists by viewModel.artists.collectAsStateWithLifecycle()
-    val albums by viewModel.albums.collectAsStateWithLifecycle()
-    val genres by viewModel.genres.collectAsStateWithLifecycle()
-    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-    val recentlyAddedTracks by viewModel.recentlyAddedTracks.collectAsStateWithLifecycle()
-    val mostPlayedTracks by viewModel.mostPlayedTracks.collectAsStateWithLifecycle()
-    val recentlyPlayedTracks by viewModel.recentlyPlayedTracks.collectAsStateWithLifecycle()
+    val allTracks by viewModel.library.allTracks.collectAsStateWithLifecycle()
+    val artists by viewModel.library.artists.collectAsStateWithLifecycle()
+    val albums by viewModel.library.albums.collectAsStateWithLifecycle()
+    val genres by viewModel.library.genres.collectAsStateWithLifecycle()
+    val playlists by viewModel.userData.playlists.collectAsStateWithLifecycle()
+    val recentlyAddedTracks by viewModel.library.recentlyAddedTracks.collectAsStateWithLifecycle()
+    val mostPlayedTracks by viewModel.library.mostPlayedTracks.collectAsStateWithLifecycle()
+    val recentlyPlayedTracks by viewModel.library.recentlyPlayedTracks.collectAsStateWithLifecycle()
 
     if (detail is LibraryDetail.Artist) {
         val artistTracks = remember(allTracks, detail.name) { allTracks.filter { it.artist == detail.name } }
@@ -66,16 +66,16 @@ fun LibraryDetailPage(
             heroArtworkUri = artworkUri,
             albumGroups = albumGroups,
             currentTrack = currentTrack,
-            onBack = { viewModel.closeLibraryDetail() },
+            onBack = { viewModel.navigation.closeLibraryDetail() },
             onTrackClick = { track -> viewModel.playTrack(track, artistTracks) },
-            onOpenAlbum = { albumName -> viewModel.openLibraryDetail(LibraryDetail.Album(albumName)) },
+            onOpenAlbum = { albumName -> viewModel.navigation.openLibraryDetail(LibraryDetail.Album(albumName)) },
             onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
             onAddToQueue = { track ->
                 viewModel.addToQueue(track)
                 Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
             },
-            onAddToPlaylist = { track -> viewModel.openPlaylistPicker(track) },
-            onOpenTrackDetails = { track -> viewModel.openTrackDetails(track) },
+            onAddToPlaylist = { track -> viewModel.userData.openPlaylistPicker(track) },
+            onOpenTrackDetails = { track -> viewModel.navigation.openTrackDetails(track) },
             bottomContentPadding = bottomContentPadding,
             // Landscape punch-hole/notch sits on a side edge -- keep the page clear of it.
             modifier = Modifier
@@ -115,7 +115,7 @@ fun LibraryDetailPage(
                         groupByDisc = true,
                         splitInLandscape = true,
                         onEditMetadata = {
-                            viewModel.openMetadataEditor(
+                            viewModel.metadata.openMetadataEditor(
                                 MetadataEditTarget.Album(
                                     name = detail.name,
                                     artist = albumTracks.firstOrNull()?.artist ?: "",
@@ -143,7 +143,7 @@ fun LibraryDetailPage(
                         showTrackDuration = true,
                         splitInLandscape = true,
                         onEditPlaylistArtwork = {
-                            viewModel.openArtworkPicker(detail.playlistId)
+                            viewModel.userData.openArtworkPicker(detail.playlistId)
                         }
                     )
                 }
@@ -191,7 +191,7 @@ fun LibraryDetailPage(
             subtitle = payload.subtitle,
             tracks = payload.tracks,
             currentTrack = currentTrack,
-            onBack = { viewModel.closeLibraryDetail() },
+            onBack = { viewModel.navigation.closeLibraryDetail() },
             onTrackClick = { track -> viewModel.playTrack(track, payload.tracks) },
             onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
             showToolbar = payload.showToolbar,
@@ -205,8 +205,8 @@ fun LibraryDetailPage(
                 viewModel.addToQueue(track)
                 Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
             },
-            onAddToPlaylist = { track -> viewModel.openPlaylistPicker(track) },
-            onOpenTrackDetails = { track -> viewModel.openTrackDetails(track) },
+            onAddToPlaylist = { track -> viewModel.userData.openPlaylistPicker(track) },
+            onOpenTrackDetails = { track -> viewModel.navigation.openTrackDetails(track) },
             onEditMetadata = payload.onEditMetadata,
             onEditPlaylistArtwork = payload.onEditPlaylistArtwork,
             favouriteTracks = payload.favouriteTracks,

@@ -46,7 +46,7 @@ import com.vui.vaporwave.ui.MusicViewModel
  */
 @Composable
 fun LibraryDetailOverlay(viewModel: MusicViewModel, sheet: SheetController) {
-    val libraryDetailStack by viewModel.libraryDetailStack.collectAsStateWithLifecycle()
+    val libraryDetailStack by viewModel.navigation.libraryDetailStack.collectAsStateWithLifecycle()
     val currentTrack by viewModel.currentTrack.collectAsStateWithLifecycle()
 
     // The content below reads lastNonEmptyStack rather than libraryDetailStack directly:

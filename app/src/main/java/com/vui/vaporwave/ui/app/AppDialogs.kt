@@ -24,15 +24,15 @@ fun AppDialogs(
 
 @Composable
 private fun ColourPickerHost(viewModel: MusicViewModel, onDismiss: () -> Unit) {
-    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    val customTheme by viewModel.customTheme.collectAsStateWithLifecycle()
-    val recentColors by viewModel.recentColors.collectAsStateWithLifecycle()
+    val themeMode by viewModel.theme.themeMode.collectAsStateWithLifecycle()
+    val customTheme by viewModel.theme.customTheme.collectAsStateWithLifecycle()
+    val recentColors by viewModel.theme.recentColors.collectAsStateWithLifecycle()
     ColourPickerDialog(
         initial = customTheme,
         startOnDark = themeMode.isEffectivelyDark(),
         recentColors = recentColors,
         onUse = { settings ->
-            viewModel.saveCustomTheme(settings)
+            viewModel.theme.saveCustomTheme(settings)
             onDismiss()
         },
         onDismiss = onDismiss
@@ -42,23 +42,23 @@ private fun ColourPickerHost(viewModel: MusicViewModel, onDismiss: () -> Unit) {
 /** Playlist Picker Dialog (opened via the + button on Now Playing). */
 @Composable
 private fun PlaylistPickerHost(viewModel: MusicViewModel) {
-    val playlistPickerTarget by viewModel.playlistPickerTarget.collectAsStateWithLifecycle()
+    val playlistPickerTarget by viewModel.userData.playlistPickerTarget.collectAsStateWithLifecycle()
     if (playlistPickerTarget == null) return
-    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val playlists by viewModel.userData.playlists.collectAsStateWithLifecycle()
     PlaylistPickerDialog(
         playlists = playlists,
-        onSelectPlaylist = { playlistId -> viewModel.addTrackToPlaylist(playlistId) },
-        onCreatePlaylist = { name -> viewModel.createPlaylistAndAddTrack(name) },
-        onDismiss = { viewModel.dismissPlaylistPicker() }
+        onSelectPlaylist = { playlistId -> viewModel.userData.addTrackToPlaylist(playlistId) },
+        onCreatePlaylist = { name -> viewModel.userData.createPlaylistAndAddTrack(name) },
+        onDismiss = { viewModel.userData.dismissPlaylistPicker() }
     )
 }
 
 /** Playlist artwork picker (opened via the draw icon on a playlist's hero artwork). */
 @Composable
 private fun ArtworkPickerHost(viewModel: MusicViewModel) {
-    val playlistId = viewModel.artworkPickerPlaylistId.collectAsStateWithLifecycle().value ?: return
-    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-    val allTracks by viewModel.allTracks.collectAsStateWithLifecycle()
+    val playlistId = viewModel.userData.artworkPickerPlaylistId.collectAsStateWithLifecycle().value ?: return
+    val playlists by viewModel.userData.playlists.collectAsStateWithLifecycle()
+    val allTracks by viewModel.library.allTracks.collectAsStateWithLifecycle()
     val playlistTracks = remember(playlists, allTracks, playlistId) {
         val tracksById = allTracks.associateBy { it.id }
         playlists.find { it.id == playlistId }
@@ -67,7 +67,7 @@ private fun ArtworkPickerHost(viewModel: MusicViewModel) {
     }
     TrackArtworkPickerDialog(
         tracks = playlistTracks,
-        onSelectTrack = { track -> viewModel.setPlaylistArtwork(playlistId, track.id) },
-        onDismiss = { viewModel.dismissArtworkPicker() }
+        onSelectTrack = { track -> viewModel.userData.setPlaylistArtwork(playlistId, track.id) },
+        onDismiss = { viewModel.userData.dismissArtworkPicker() }
     )
 }

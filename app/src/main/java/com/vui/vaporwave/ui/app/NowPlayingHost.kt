@@ -40,7 +40,7 @@ fun NowPlayingHost(
 ) {
     val context = LocalContext.current
     val currentTrack by viewModel.currentTrack.collectAsStateWithLifecycle()
-    val isNowPlayingExpanded by viewModel.isNowPlayingExpanded.collectAsStateWithLifecycle()
+    val isNowPlayingExpanded by viewModel.navigation.isNowPlayingExpanded.collectAsStateWithLifecycle()
 
     // derivedStateOf so this only recomposes when the sheet actually appears/disappears --
     // reading progress.value directly here would invalidate the whole host on every frame of the
@@ -56,13 +56,13 @@ fun NowPlayingHost(
     val isSlowedAndReverb by viewModel.isSlowedAndReverb.collectAsStateWithLifecycle()
     val repeatMode by viewModel.repeatMode.collectAsStateWithLifecycle()
     val isShuffle by viewModel.isShuffleEnabled.collectAsStateWithLifecycle()
-    val favouriteTrackIds by viewModel.favouriteTrackIds.collectAsStateWithLifecycle()
+    val favouriteTrackIds by viewModel.userData.favouriteTrackIds.collectAsStateWithLifecycle()
     val queue by viewModel.queue.collectAsStateWithLifecycle()
-    val useArtworkColors by viewModel.useArtworkColors.collectAsStateWithLifecycle()
-    val useVaporwaveTheme by viewModel.useVaporwaveTheme.collectAsStateWithLifecycle()
-    val useMaterialYou by viewModel.useMaterialYou.collectAsStateWithLifecycle()
-    val customTheme by viewModel.customTheme.collectAsStateWithLifecycle()
-    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val useArtworkColors by viewModel.theme.useArtworkColors.collectAsStateWithLifecycle()
+    val useVaporwaveTheme by viewModel.theme.useVaporwaveTheme.collectAsStateWithLifecycle()
+    val useMaterialYou by viewModel.theme.useMaterialYou.collectAsStateWithLifecycle()
+    val customTheme by viewModel.theme.customTheme.collectAsStateWithLifecycle()
+    val themeMode by viewModel.theme.themeMode.collectAsStateWithLifecycle()
     val isEffectivelyDark = themeMode.isEffectivelyDark()
 
     NowPlayingSheet(
@@ -88,8 +88,8 @@ fun NowPlayingHost(
         repeatMode = repeatMode,
         isShuffle = isShuffle,
         isFavourite = currentTrack?.id in favouriteTrackIds,
-        onToggleFavourite = { currentTrack?.let { viewModel.toggleFavourite(it.id) } },
-        onAddToPlaylist = { currentTrack?.let { viewModel.openPlaylistPicker(it) } },
+        onToggleFavourite = { currentTrack?.let { viewModel.userData.toggleFavourite(it.id) } },
+        onAddToPlaylist = { currentTrack?.let { viewModel.userData.openPlaylistPicker(it) } },
         queue = queue,
         useArtworkColors = useArtworkColors && !useVaporwaveTheme &&
             !(useMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S),
@@ -103,7 +103,7 @@ fun NowPlayingHost(
         onQueueOpened = { viewModel.ensureQueueLoaded() },
         isOneHandedModeEnabled = reachability.isLocked,
         onToggleOneHandedMode = { reachability.toggleLocked() },
-        onDismiss = { viewModel.setNowPlayingExpanded(false) },
+        onDismiss = { viewModel.navigation.setNowPlayingExpanded(false) },
         onPlayPause = { viewModel.togglePlayPause() },
         onSeekTo = { viewModel.seekTo(it) },
         onSeekBy = { viewModel.seekBy(it) },

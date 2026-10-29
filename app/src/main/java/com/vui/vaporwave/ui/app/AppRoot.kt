@@ -37,11 +37,11 @@ fun AppRoot(
     takePersistableReadPermission: (Uri) -> Unit,
     onOpenSystemEqualizer: () -> Unit
 ) {
-    val useVaporwaveTheme by viewModel.useVaporwaveTheme.collectAsStateWithLifecycle()
-    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    val useMaterialYou by viewModel.useMaterialYou.collectAsStateWithLifecycle()
-    val useOledBlack by viewModel.useOledBlack.collectAsStateWithLifecycle()
-    val customTheme by viewModel.customTheme.collectAsStateWithLifecycle()
+    val useVaporwaveTheme by viewModel.theme.useVaporwaveTheme.collectAsStateWithLifecycle()
+    val themeMode by viewModel.theme.themeMode.collectAsStateWithLifecycle()
+    val useMaterialYou by viewModel.theme.useMaterialYou.collectAsStateWithLifecycle()
+    val useOledBlack by viewModel.theme.useOledBlack.collectAsStateWithLifecycle()
+    val customTheme by viewModel.theme.customTheme.collectAsStateWithLifecycle()
     val effectiveDarkTheme = themeMode.isEffectivelyDark()
 
     // enableEdgeToEdge() only decides status/nav bar icon appearance once, from whatever
@@ -76,7 +76,7 @@ fun AppRoot(
             // a synchronous prefs read (skipSplashScreenSync), not the ViewModel's usual
             // async settings load -- that load hasn't necessarily resolved yet by this
             // first composition, and this decision needs to be made before it, not after.
-            var showSplash by remember { mutableStateOf(!viewModel.skipSplashScreenSync()) }
+            var showSplash by remember { mutableStateOf(!viewModel.theme.skipSplashScreenSync()) }
 
             Crossfade(
                 targetState = showSplash,

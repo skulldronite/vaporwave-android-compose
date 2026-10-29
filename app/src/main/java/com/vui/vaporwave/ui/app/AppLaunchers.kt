@@ -82,9 +82,9 @@ fun rememberAppLaunchers(
     val writeRequestLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        viewModel.onWriteRequestResult(result.resultCode == android.app.Activity.RESULT_OK)
+        viewModel.metadata.onWriteRequestResult(result.resultCode == android.app.Activity.RESULT_OK)
     }
-    val pendingWriteRequest by viewModel.pendingWriteRequest.collectAsStateWithLifecycle()
+    val pendingWriteRequest by viewModel.metadata.pendingWriteRequest.collectAsStateWithLifecycle()
     LaunchedEffect(pendingWriteRequest) {
         pendingWriteRequest?.let { writeRequestLauncher.launch(it) }
     }

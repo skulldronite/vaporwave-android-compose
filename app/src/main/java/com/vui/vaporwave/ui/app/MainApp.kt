@@ -83,16 +83,16 @@ fun MainApp(
  */
 @Composable
 private fun ArtworkColorsNoteEffect(viewModel: MusicViewModel) {
-    val destination by viewModel.currentDestination.collectAsStateWithLifecycle()
-    val useArtworkColors by viewModel.useArtworkColors.collectAsStateWithLifecycle()
-    val useVaporwaveTheme by viewModel.useVaporwaveTheme.collectAsStateWithLifecycle()
-    val useMaterialYou by viewModel.useMaterialYou.collectAsStateWithLifecycle()
-    val customTheme by viewModel.customTheme.collectAsStateWithLifecycle()
+    val destination by viewModel.navigation.currentDestination.collectAsStateWithLifecycle()
+    val useArtworkColors by viewModel.theme.useArtworkColors.collectAsStateWithLifecycle()
+    val useVaporwaveTheme by viewModel.theme.useVaporwaveTheme.collectAsStateWithLifecycle()
+    val useMaterialYou by viewModel.theme.useMaterialYou.collectAsStateWithLifecycle()
+    val customTheme by viewModel.theme.customTheme.collectAsStateWithLifecycle()
     val customColorActive = useArtworkColors && !useVaporwaveTheme &&
         !(useMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) &&
         (customTheme.lightColor != null || customTheme.darkColor != null)
     LaunchedEffect(customColorActive, destination) {
-        viewModel.updateArtworkColorsNote(
+        viewModel.theme.updateArtworkColorsNote(
             active = customColorActive,
             onSettings = destination == AppDestination.SETTINGS
         )

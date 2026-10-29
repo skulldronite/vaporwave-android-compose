@@ -24,13 +24,13 @@ fun SearchOverlay(
     handoff: NowPlayingHandoff,
     sheet: SheetController
 ) {
-    val isSearchOpen by viewModel.isSearchOpen.collectAsStateWithLifecycle()
-    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-    val tracks by viewModel.filteredTracks.collectAsStateWithLifecycle()
+    val isSearchOpen by viewModel.navigation.isSearchOpen.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.navigation.searchQuery.collectAsStateWithLifecycle()
+    val tracks by viewModel.library.filteredTracks.collectAsStateWithLifecycle()
     val currentTrack by viewModel.currentTrack.collectAsStateWithLifecycle()
     val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
-    val searchOpenSequence by viewModel.searchOpenSequence.collectAsStateWithLifecycle()
-    val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
+    val searchOpenSequence by viewModel.navigation.searchOpenSequence.collectAsStateWithLifecycle()
+    val searchHistory by viewModel.navigation.searchHistory.collectAsStateWithLifecycle()
     val progressProvider = rememberProgressProvider(viewModel)
 
     AnimatedVisibility(
@@ -47,19 +47,19 @@ fun SearchOverlay(
             openSequence = searchOpenSequence,
             autoFocus = !handoff.searchSkipAutoFocus,
             searchHistory = searchHistory,
-            onQueryChange = { viewModel.setSearchQuery(it) },
-            onHistoryEntryClick = { viewModel.setSearchQuery(it) },
-            onRemoveHistoryEntry = { viewModel.removeSearchHistoryEntry(it) },
-            onClearHistory = { viewModel.clearSearchHistory() },
+            onQueryChange = { viewModel.navigation.setSearchQuery(it) },
+            onHistoryEntryClick = { viewModel.navigation.setSearchQuery(it) },
+            onRemoveHistoryEntry = { viewModel.navigation.removeSearchHistoryEntry(it) },
+            onClearHistory = { viewModel.navigation.clearSearchHistory() },
             onTrackClick = { track -> viewModel.playTrack(track, tracks) },
             onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
-            onAddToPlaylist = { track -> viewModel.openPlaylistPicker(track) },
+            onAddToPlaylist = { track -> viewModel.userData.openPlaylistPicker(track) },
             onAddToQueue = { track -> viewModel.addToQueue(track) },
-            onBack = { viewModel.closeSearch() },
+            onBack = { viewModel.navigation.closeSearch() },
             onPlayPauseClick = { viewModel.togglePlayPause() },
             onSkipNextClick = { viewModel.skipToNext() },
             onSkipPreviousClick = { viewModel.skipToPrevious() },
-            onExpandNowPlaying = { viewModel.setNowPlayingExpanded(true) },
+            onExpandNowPlaying = { viewModel.navigation.setNowPlayingExpanded(true) },
             onNowPlayingDragDelta = { delta -> sheet.dragBy(delta) },
             onNowPlayingDragStopped = { velocity -> sheet.settle(velocity) }
         )

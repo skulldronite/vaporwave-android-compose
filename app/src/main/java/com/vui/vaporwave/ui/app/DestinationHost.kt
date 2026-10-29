@@ -34,7 +34,7 @@ fun DestinationHost(
     onOpenColourPicker: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val destination by viewModel.currentDestination.collectAsStateWithLifecycle()
+    val destination by viewModel.navigation.currentDestination.collectAsStateWithLifecycle()
 
     Box(modifier = modifier) {
         // Pre-warms Files/FX Studio/Settings once, immediately, off-screen -- without this, the

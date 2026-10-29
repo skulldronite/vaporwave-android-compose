@@ -38,9 +38,9 @@ import com.vui.vaporwave.ui.screens.metadata.MetadataEditorScreen
  */
 @Composable
 fun TrackInfoOverlays(viewModel: MusicViewModel) {
-    val trackDetailsTarget by viewModel.trackDetailsTarget.collectAsStateWithLifecycle()
-    val metadataEditTarget by viewModel.metadataEditTarget.collectAsStateWithLifecycle()
-    val metadataSaveState by viewModel.metadataSaveState.collectAsStateWithLifecycle()
+    val trackDetailsTarget by viewModel.navigation.trackDetailsTarget.collectAsStateWithLifecycle()
+    val metadataEditTarget by viewModel.metadata.metadataEditTarget.collectAsStateWithLifecycle()
+    val metadataSaveState by viewModel.metadata.metadataSaveState.collectAsStateWithLifecycle()
 
     // Track Details -- opened from a track row's overflow menu. Its own edit pencil opens
     // the metadata editor for that same track, so both are handled together here. Rendered
@@ -76,8 +76,8 @@ fun TrackInfoOverlays(viewModel: MusicViewModel) {
                 TrackDetailsScreen(
                     track = lastTrackDetails,
                     extended = extendedMetadata,
-                    onBack = { viewModel.closeTrackDetails() },
-                    onEditClick = { viewModel.openMetadataEditor(MetadataEditTarget.Track(lastTrackDetails)) }
+                    onBack = { viewModel.navigation.closeTrackDetails() },
+                    onEditClick = { viewModel.metadata.openMetadataEditor(MetadataEditTarget.Track(lastTrackDetails)) }
                 )
             }
         }
@@ -117,7 +117,7 @@ fun TrackInfoOverlays(viewModel: MusicViewModel) {
             // out its close animation via the mirror above) can't fire this again.
             LaunchedEffect(metadataSaveState, metadataEditTarget) {
                 if (metadataSaveState is MetadataSaveState.Done && metadataEditTarget != null) {
-                    viewModel.closeMetadataEditor()
+                    viewModel.metadata.closeMetadataEditor()
                 }
             }
 
@@ -132,8 +132,8 @@ fun TrackInfoOverlays(viewModel: MusicViewModel) {
                         target = lastMetadataEdit,
                         extended = extended,
                         saveState = metadataSaveState,
-                        onSave = { fields -> viewModel.saveMetadata(lastMetadataEdit, fields) },
-                        onBack = { viewModel.closeMetadataEditor() }
+                        onSave = { fields -> viewModel.metadata.saveMetadata(lastMetadataEdit, fields) },
+                        onBack = { viewModel.metadata.closeMetadataEditor() }
                     )
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

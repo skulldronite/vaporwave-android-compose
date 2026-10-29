@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
      * hardcoded literals matching what it will resolve to.
      */
     private fun computeLaunchWindowBackgroundColor(): Int {
-        val themeMode = viewModel.themeModeSync()
+        val themeMode = viewModel.theme.themeModeSync()
         val systemInDarkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         val effectiveDarkTheme = when (themeMode) {
@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
             ThemeMode.DARK -> true
         }
         return when {
-            effectiveDarkTheme && viewModel.useOledBlackSync() -> Color.BLACK
+            effectiveDarkTheme && viewModel.theme.useOledBlackSync() -> Color.BLACK
             effectiveDarkTheme -> Color.parseColor("#FF0B0813")
             else -> Color.parseColor("#FFFCF7FD")
         }
