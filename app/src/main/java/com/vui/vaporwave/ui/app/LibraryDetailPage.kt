@@ -27,8 +27,8 @@ import com.vui.vaporwave.ui.MetadataEditTarget
 import com.vui.vaporwave.ui.MusicViewModel
 import com.vui.vaporwave.ui.SpotlightCategory
 import com.vui.vaporwave.ui.formatTotalDuration
-import com.vui.vaporwave.ui.screens.ArtistDetailScreen
-import com.vui.vaporwave.ui.screens.groupArtistTracksByAlbum
+import com.vui.vaporwave.ui.screens.artist.ArtistDetailScreen
+import com.vui.vaporwave.ui.screens.artist.groupArtistTracksByAlbum
 import com.vui.vaporwave.ui.screens.library.DETAIL_SORT_OPTIONS
 import com.vui.vaporwave.ui.screens.library.DetailTrackList
 import com.vui.vaporwave.ui.screens.library.HeroArtwork
