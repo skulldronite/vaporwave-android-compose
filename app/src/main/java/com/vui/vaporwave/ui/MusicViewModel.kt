@@ -213,10 +213,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     // a synchronous seed, that first frame briefly rendered whatever hardcoded default was
     // written here regardless of what the user actually had saved -- a flash of the wrong theme
     // (dark + Neon) right at launch.
-    private val _useVaporwaveTheme = MutableStateFlow(repository.useVaporwaveThemeSync())
+    private val _useVaporwaveTheme = MutableStateFlow(repository.theme.useVaporwaveThemeSync())
     val useVaporwaveTheme: StateFlow<Boolean> = _useVaporwaveTheme.asStateFlow()
 
-    private val _themeMode = MutableStateFlow(repository.themeModeSync())
+    private val _themeMode = MutableStateFlow(repository.theme.themeModeSync())
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
     private val _useMaterialYou = MutableStateFlow(false)
@@ -227,10 +227,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     // The custom theme colour, read synchronously so the very first frame already has it (same
     // reasoning as the theme flags above), plus the last few colours used in the picker.
-    private val _customTheme = MutableStateFlow(repository.loadCustomTheme())
+    private val _customTheme = MutableStateFlow(repository.theme.loadCustomTheme())
     val customTheme: StateFlow<CustomThemeSettings> = _customTheme.asStateFlow()
 
-    private val _recentColors = MutableStateFlow(repository.loadRecentColors())
+    private val _recentColors = MutableStateFlow(repository.theme.loadRecentColors())
     val recentColors: StateFlow<List<Int>> = _recentColors.asStateFlow()
 
     // The one-line note shown under Album Art Colors while a custom theme colour is active (Now
@@ -372,7 +372,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 .collectLatest {
                     _lyrics.value = null
                     val track = _currentTrack.value
-                    _lyrics.value = if (track != null) repository.fetchLyrics(track) else null
+                    _lyrics.value = if (track != null) repository.lyrics.fetchLyrics(track) else null
                 }
         }
     }
@@ -380,23 +380,23 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     /** Seeds favourites, playlists, play stats and the swipe hint from disk, off the main thread. */
     private fun loadPersistedState() {
         viewModelScope.launch {
-            _favouriteTrackIds.value = repository.loadFavouriteIds()
-            _playlists.value = repository.loadPlaylists()
-            playStats.value = repository.loadPlayStats()
-            _showSwipeHint.value = !repository.hasSeenSwipeHint()
-            _recentlyOpenedFiles.value = repository.loadRecentlyOpenedFiles()
-            _searchHistory.value = repository.loadSearchHistory()
+            _favouriteTrackIds.value = repository.library.loadFavouriteIds()
+            _playlists.value = repository.library.loadPlaylists()
+            playStats.value = repository.library.loadPlayStats()
+            _showSwipeHint.value = !repository.theme.hasSeenSwipeHint()
+            _recentlyOpenedFiles.value = repository.library.loadRecentlyOpenedFiles()
+            _searchHistory.value = repository.library.loadSearchHistory()
             // useVaporwaveTheme/themeMode are NOT re-read here -- both StateFlows are already
             // seeded synchronously from the same prefs at construction time (see their
             // declarations above), so re-reading here would just be a redundant duplicate load.
-            _useMaterialYou.value = repository.loadUseMaterialYou()
-            _useOledBlack.value = repository.loadUseOledBlack()
-            _useArtworkColors.value = repository.loadUseArtworkColors()
-            _skipSplashScreen.value = repository.loadSkipSplashScreen()
-            _isEqEnabled.value = repository.loadEqEnabled()
-            repository.loadEqBandGains()?.let { _eqBandGains.value = it }
+            _useMaterialYou.value = repository.theme.loadUseMaterialYou()
+            _useOledBlack.value = repository.theme.loadUseOledBlack()
+            _useArtworkColors.value = repository.theme.loadUseArtworkColors()
+            _skipSplashScreen.value = repository.theme.loadSkipSplashScreen()
+            _isEqEnabled.value = repository.playback.loadEqEnabled()
+            repository.playback.loadEqBandGains()?.let { _eqBandGains.value = it }
             sendEqualizerStateToService()
-            _lyricsTreeUri.value = repository.loadLyricsTreeUri()
+            _lyricsTreeUri.value = repository.lyrics.loadLyricsTreeUri()
             // Play stats and the scanned library (loadTracks, running concurrently) can finish in
             // either order -- try the restore from whichever lands second.
             restoreLastPlayedTrackIfNeeded()
@@ -447,16 +447,16 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      * service that's still running (and already has them) changes nothing.
      */
     private fun restorePlaybackPreferences(controller: Player) {
-        val (speed, pitch) = repository.loadPlaybackSpeedPitch()
+        val (speed, pitch) = repository.playback.loadPlaybackSpeedPitch()
         if (!controller.playbackParameters.speed.approxEquals(speed) || !controller.playbackParameters.pitch.approxEquals(pitch)) {
             setSpeedAndPitch(speed, pitch)
         }
-        val shuffle = repository.loadShuffleEnabled()
+        val shuffle = repository.playback.loadShuffleEnabled()
         if (controller.shuffleModeEnabled != shuffle) {
             controller.shuffleModeEnabled = shuffle
             _isShuffleEnabled.value = shuffle
         }
-        val repeat = repository.loadRepeatMode()
+        val repeat = repository.playback.loadRepeatMode()
         if (controller.repeatMode != repeat) {
             controller.repeatMode = repeat
             _repeatMode.value = repeat
@@ -675,7 +675,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             )
             )
         playStats.value = updated
-        viewModelScope.launch { repository.savePlayStats(updated) }
+        viewModelScope.launch { repository.library.savePlayStats(updated) }
     }
 
     private fun stopProgressTracker() {
@@ -697,7 +697,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         if (loadJob?.isActive == true) return
         if (hasLoadedTracks && !force) return
         loadJob = viewModelScope.launch {
-            val localTracks = repository.scanLocalTracks()
+            val localTracks = repository.scanner.scanLocalTracks()
             applyLoadedTracks(localTracks)
             // Only counts as loaded if it actually returned something: on a first-ever launch the
             // init scan runs before the permission is granted and legitimately comes back empty,
@@ -851,7 +851,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
         controller.repeatMode = newMode
         _repeatMode.value = newMode
-        repository.saveRepeatMode(newMode)
+        repository.playback.saveRepeatMode(newMode)
     }
 
     fun toggleShuffle() {
@@ -859,7 +859,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         val newShuffle = !controller.shuffleModeEnabled
         controller.shuffleModeEnabled = newShuffle
         _isShuffleEnabled.value = newShuffle
-        repository.saveShuffleEnabled(newShuffle)
+        repository.playback.saveShuffleEnabled(newShuffle)
     }
 
     /**
@@ -871,7 +871,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         val randomTrack = pool.random()
         playTrack(randomTrack, pool)
         mediaController?.shuffleModeEnabled = true
-        repository.saveShuffleEnabled(true)
+        repository.playback.saveShuffleEnabled(true)
         _isShuffleEnabled.value = true
     }
 
@@ -893,7 +893,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         _playbackSpeed.value = clampedSpeed
         _playbackPitch.value = clampedPitch
         _isSlowedAndReverb.value = clampedSpeed.approxEquals(0.85f) && clampedPitch.approxEquals(0.85f)
-        repository.savePlaybackSpeedPitch(clampedSpeed, clampedPitch)
+        repository.playback.savePlaybackSpeedPitch(clampedSpeed, clampedPitch)
 
         // Non-1.0 pitch forces ExoPlayer's audio sink to engage/reconfigure its time-stretch
         // processor and rebuild the underlying AudioTrack on every call -- rapid repeated taps
@@ -931,7 +931,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun openAndPlayUri(uri: Uri) {
         viewModelScope.launch {
-            val track = repository.resolveTrackFromUri(uri)
+            val track = repository.resolver.resolveTrackFromUri(uri)
             if (track != null) {
                 // Deliberately NOT merged into _allTracks -- see externalTrackById's doc above.
                 externalTrackById[track.id] = track
@@ -961,7 +961,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         )
         val updated = (listOf(newEntry) + deduped).take(20)
         _recentlyOpenedFiles.value = updated
-        viewModelScope.launch { repository.saveRecentlyOpenedFiles(updated) }
+        viewModelScope.launch { repository.library.saveRecentlyOpenedFiles(updated) }
     }
 
     /**
@@ -971,7 +971,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun removeRecentlyOpenedFile(uri: Uri) {
         val updated = _recentlyOpenedFiles.value.filter { it.uri != uri }
         _recentlyOpenedFiles.value = updated
-        viewModelScope.launch { repository.saveRecentlyOpenedFiles(updated) }
+        viewModelScope.launch { repository.library.saveRecentlyOpenedFiles(updated) }
     }
 
     fun setSearchQuery(query: String) {
@@ -999,18 +999,18 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         val updated = (listOf(trimmed) + _searchHistory.value.filterNot { it.equals(trimmed, ignoreCase = true) })
             .take(20)
         _searchHistory.value = updated
-        viewModelScope.launch { repository.saveSearchHistory(updated) }
+        viewModelScope.launch { repository.library.saveSearchHistory(updated) }
     }
 
     fun removeSearchHistoryEntry(query: String) {
         val updated = _searchHistory.value.filterNot { it == query }
         _searchHistory.value = updated
-        viewModelScope.launch { repository.saveSearchHistory(updated) }
+        viewModelScope.launch { repository.library.saveSearchHistory(updated) }
     }
 
     fun clearSearchHistory() {
         _searchHistory.value = emptyList()
-        viewModelScope.launch { repository.saveSearchHistory(emptyList()) }
+        viewModelScope.launch { repository.library.saveSearchHistory(emptyList()) }
     }
 
     fun openLibraryDetail(detail: LibraryDetail) {
@@ -1039,7 +1039,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun dismissSwipeHint() {
         if (_showSwipeHint.value) {
             _showSwipeHint.value = false
-            viewModelScope.launch { repository.setSeenSwipeHint() }
+            viewModelScope.launch { repository.theme.setSeenSwipeHint() }
         }
     }
 
@@ -1049,27 +1049,27 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setUseVaporwaveTheme(useVaporwave: Boolean) {
         _useVaporwaveTheme.value = useVaporwave
-        viewModelScope.launch { repository.saveUseVaporwaveTheme(useVaporwave) }
+        viewModelScope.launch { repository.theme.saveUseVaporwaveTheme(useVaporwave) }
     }
 
     fun setThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
-        viewModelScope.launch { repository.saveThemeMode(mode) }
+        viewModelScope.launch { repository.theme.saveThemeMode(mode) }
     }
 
     fun setUseMaterialYou(enabled: Boolean) {
         _useMaterialYou.value = enabled
-        viewModelScope.launch { repository.saveUseMaterialYou(enabled) }
+        viewModelScope.launch { repository.theme.saveUseMaterialYou(enabled) }
     }
 
     fun saveCustomTheme(settings: CustomThemeSettings) {
         _customTheme.value = settings
-        repository.saveCustomTheme(settings)
+        repository.theme.saveCustomTheme(settings)
         val recents = (listOfNotNull(settings.lightColor, settings.darkColor) + _recentColors.value)
             .distinct()
             .take(9)
         _recentColors.value = recents
-        repository.saveRecentColors(recents)
+        repository.theme.saveRecentColors(recents)
     }
 
     /**
@@ -1090,9 +1090,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (!artworkNoteCountedThisVisit) {
             artworkNoteCountedThisVisit = true
-            val shown = repository.loadArtworkNoteShows()
+            val shown = repository.theme.loadArtworkNoteShows()
             if (shown < 2) {
-                repository.saveArtworkNoteShows(shown + 1)
+                repository.theme.saveArtworkNoteShows(shown + 1)
                 _artworkColorsNoteVisible.value = true
             }
         }
@@ -1104,34 +1104,34 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setUseArtworkColors(enabled: Boolean) {
         _useArtworkColors.value = enabled
-        viewModelScope.launch { repository.saveUseArtworkColors(enabled) }
+        viewModelScope.launch { repository.theme.saveUseArtworkColors(enabled) }
     }
 
     fun setUseOledBlack(enabled: Boolean) {
         _useOledBlack.value = enabled
-        viewModelScope.launch { repository.saveUseOledBlack(enabled) }
+        viewModelScope.launch { repository.theme.saveUseOledBlack(enabled) }
     }
 
     fun setSkipSplashScreen(enabled: Boolean) {
         _skipSplashScreen.value = enabled
-        viewModelScope.launch { repository.saveSkipSplashScreen(enabled) }
+        viewModelScope.launch { repository.theme.saveSkipSplashScreen(enabled) }
     }
 
     /** See MusicRepository.skipSplashScreenSync's doc -- needed before MainActivity's first frame. */
-    fun skipSplashScreenSync(): Boolean = repository.skipSplashScreenSync()
+    fun skipSplashScreenSync(): Boolean = repository.theme.skipSplashScreenSync()
 
     /** See MusicRepository.themeModeSync's doc -- used to compute the launch window background. */
-    fun themeModeSync(): ThemeMode = repository.themeModeSync()
+    fun themeModeSync(): ThemeMode = repository.theme.themeModeSync()
 
     /** See MusicRepository.useOledBlackSync's doc -- used to compute the launch window background. */
-    fun useOledBlackSync(): Boolean = repository.useOledBlackSync()
+    fun useOledBlackSync(): Boolean = repository.theme.useOledBlackSync()
 
     fun setEqualizer(enabled: Boolean, gains: List<Float>) {
         _isEqEnabled.value = enabled
         _eqBandGains.value = gains
         viewModelScope.launch {
-            repository.saveEqEnabled(enabled)
-            repository.saveEqBandGains(gains)
+            repository.playback.saveEqEnabled(enabled)
+            repository.playback.saveEqBandGains(gains)
         }
         sendEqualizerStateToService()
     }
@@ -1155,10 +1155,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun setLyricsTreeUri(uri: Uri) {
         _lyricsTreeUri.value = uri
         viewModelScope.launch {
-            repository.saveLyricsTreeUri(uri)
+            repository.lyrics.saveLyricsTreeUri(uri)
             val track = _currentTrack.value
             if (track != null) {
-                _lyrics.value = repository.fetchLyrics(track)
+                _lyrics.value = repository.lyrics.fetchLyrics(track)
             }
         }
     }
@@ -1169,7 +1169,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             updated.remove(trackId)
         }
         _favouriteTrackIds.value = updated
-        viewModelScope.launch { repository.saveFavouriteIds(updated) }
+        viewModelScope.launch { repository.library.saveFavouriteIds(updated) }
     }
 
     fun openPlaylistPicker(track: AudioTrack) {
@@ -1189,7 +1189,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** On-demand fetch backing Track Details' Genre/Recording Date/Path -- see [MusicRepository.fetchExtendedMetadata]. */
-    suspend fun fetchExtendedMetadata(track: AudioTrack): ExtendedTrackMetadata = repository.fetchExtendedMetadata(track)
+    suspend fun fetchExtendedMetadata(track: AudioTrack): ExtendedTrackMetadata = repository.resolver.fetchExtendedMetadata(track)
 
     fun openMetadataEditor(target: MetadataEditTarget) {
         _metadataEditTarget.value = target
@@ -1247,11 +1247,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         discNumber = track.discNumber
                     )
                 }
-                var result = repository.saveTrackMetadata(track, perTrackFields)
+                var result = repository.editor.saveTrackMetadata(track, perTrackFields)
                 if (result is TagSaveResult.NeedsPermission) {
                     val granted = awaitIntentSender(result.intentSender)
                     result = if (granted) {
-                        repository.saveTrackMetadata(track, perTrackFields)
+                        repository.editor.saveTrackMetadata(track, perTrackFields)
                     } else {
                         TagSaveResult.Failure("${track.title}: permission denied")
                     }
@@ -1292,10 +1292,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun deleteTrack(track: AudioTrack) {
         viewModelScope.launch {
-            var result = repository.deleteTrack(track)
+            var result = repository.editor.deleteTrack(track)
             if (result is TrackDeleteResult.NeedsPermission) {
                 val granted = awaitIntentSender(result.intentSender)
-                result = if (granted) repository.deleteTrack(track) else TrackDeleteResult.Failure("Permission denied")
+                result = if (granted) repository.editor.deleteTrack(track) else TrackDeleteResult.Failure("Permission denied")
             }
             when (result) {
                 is TrackDeleteResult.Success -> {
@@ -1337,7 +1337,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         )
         val updated = _playlists.value + newPlaylist
         _playlists.value = updated
-        viewModelScope.launch { repository.savePlaylists(updated) }
+        viewModelScope.launch { repository.library.savePlaylists(updated) }
         _playlistPickerTarget.value = null
     }
 
@@ -1351,7 +1351,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         _playlists.value = updated
-        viewModelScope.launch { repository.savePlaylists(updated) }
+        viewModelScope.launch { repository.library.savePlaylists(updated) }
         _playlistPickerTarget.value = null
     }
 
@@ -1368,7 +1368,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             if (playlist.id == playlistId) playlist.copy(artworkTrackId = trackId) else playlist
         }
         _playlists.value = updated
-        viewModelScope.launch { repository.savePlaylists(updated) }
+        viewModelScope.launch { repository.library.savePlaylists(updated) }
         _artworkPickerPlaylistId.value = null
     }
 
