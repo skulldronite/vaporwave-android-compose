@@ -27,8 +27,8 @@ import com.vui.vaporwave.model.ExtendedTrackMetadata
 import com.vui.vaporwave.ui.MetadataEditTarget
 import com.vui.vaporwave.ui.MetadataSaveState
 import com.vui.vaporwave.ui.MusicViewModel
-import com.vui.vaporwave.ui.screens.MetadataEditorScreen
 import com.vui.vaporwave.ui.screens.TrackDetailsScreen
+import com.vui.vaporwave.ui.screens.metadata.MetadataEditorScreen
 
 /**
  * Track Details -- opened from a track row's overflow menu -- and the metadata editor, which its
