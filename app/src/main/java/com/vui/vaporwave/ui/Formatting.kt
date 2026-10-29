@@ -14,3 +14,15 @@ fun formatTotalDuration(totalMs: Long): String {
         String.format(Locale.US, "%02d:%02d", minutes, seconds)
     }
 }
+
+/** A file size as "12.3 MB", or whole kilobytes below a megabyte; "Unknown" when not positive. */
+fun formatFileSize(sizeBytes: Long): String {
+    if (sizeBytes <= 0L) return "Unknown"
+    val kb = sizeBytes / 1024.0
+    val mb = kb / 1024.0
+    return if (mb >= 1.0) {
+        String.format(Locale.US, "%.1f MB", mb)
+    } else {
+        String.format(Locale.US, "%.0f KB", kb)
+    }
+}

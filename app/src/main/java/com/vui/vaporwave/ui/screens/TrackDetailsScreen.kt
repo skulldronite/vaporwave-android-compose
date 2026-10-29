@@ -44,8 +44,8 @@ import coil3.request.ImageRequest
 import coil3.size.Size
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.ExtendedTrackMetadata
+import com.vui.vaporwave.ui.formatFileSize
 import com.vui.vaporwave.ui.rememberIsLandscape
-import java.util.Locale
 
 /**
  * Read-only details for a single track: hero art (same treatment as album/artist detail), then
@@ -243,15 +243,4 @@ private fun formatBitrateRow(track: AudioTrack, extended: ExtendedTrackMetadata?
         bitrateKbps?.let { "$it kbps" },
         sampleRateKhz?.let { khz -> if (khz == khz.toInt().toFloat()) "${khz.toInt()} kHz" else "%.1f kHz".format(khz) }
     ).joinToString(" · ").ifBlank { "Unknown" }
-}
-
-private fun formatFileSize(sizeBytes: Long): String {
-    if (sizeBytes <= 0L) return "Unknown"
-    val kb = sizeBytes / 1024.0
-    val mb = kb / 1024.0
-    return if (mb >= 1.0) {
-        String.format(Locale.US, "%.1f MB", mb)
-    } else {
-        String.format(Locale.US, "%.0f KB", kb)
-    }
 }
