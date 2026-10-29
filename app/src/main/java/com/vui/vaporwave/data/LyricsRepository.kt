@@ -5,6 +5,8 @@ import android.content.Context
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.provider.MediaStore
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import com.vui.vaporwave.data.lyrics.EmbeddedLyricsReader
 import com.vui.vaporwave.data.lyrics.LrcParser
@@ -193,7 +195,7 @@ class LyricsRepository(private val context: Context) {
             return null
         }
         val root = try {
-            DocumentFile.fromTreeUri(context, Uri.parse(treeUriString))
+            DocumentFile.fromTreeUri(context, treeUriString.toUri())
         } catch (e: Exception) {
             null
         }
@@ -224,11 +226,11 @@ class LyricsRepository(private val context: Context) {
 
     /** Null when the user has never granted a folder for lyrics access. */
     suspend fun loadLyricsTreeUri(): Uri? = withContext(Dispatchers.IO) {
-        prefs.getString(KEY_LYRICS_TREE_URI, null)?.let { Uri.parse(it) }
+        prefs.getString(KEY_LYRICS_TREE_URI, null)?.let { it.toUri() }
     }
 
     suspend fun saveLyricsTreeUri(uri: Uri) = withContext(Dispatchers.IO) {
-        prefs.edit().putString(KEY_LYRICS_TREE_URI, uri.toString()).apply()
+        prefs.edit { putString(KEY_LYRICS_TREE_URI, uri.toString()) }
     }
 
     private companion object {

@@ -1,6 +1,7 @@
 package com.vui.vaporwave.data.prefs
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -23,25 +24,25 @@ class PlaybackPreferences(private val context: Context) {
     // (apply() is async on its own) since they're tiny and the view model reads them while
     // connecting to the playback service.
     fun savePlaybackSpeedPitch(speed: Float, pitch: Float) {
-        prefs.edit().putFloat(KEY_PLAYBACK_SPEED, speed).putFloat(KEY_PLAYBACK_PITCH, pitch).apply()
+        prefs.edit { putFloat(KEY_PLAYBACK_SPEED, speed).putFloat(KEY_PLAYBACK_PITCH, pitch) }
     }
 
     fun loadPlaybackSpeedPitch(): Pair<Float, Float> = prefs.getFloat(KEY_PLAYBACK_SPEED, 1f) to prefs.getFloat(KEY_PLAYBACK_PITCH, 1f)
 
     fun saveShuffleEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SHUFFLE_ENABLED, enabled).apply()
+        prefs.edit { putBoolean(KEY_SHUFFLE_ENABLED, enabled) }
     }
 
     fun loadShuffleEnabled(): Boolean = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
 
     fun saveRepeatMode(mode: Int) {
-        prefs.edit().putInt(KEY_REPEAT_MODE, mode).apply()
+        prefs.edit { putInt(KEY_REPEAT_MODE, mode) }
     }
 
     fun loadRepeatMode(): Int = prefs.getInt(KEY_REPEAT_MODE, 0)
 
     suspend fun saveEqEnabled(enabled: Boolean) = withContext(Dispatchers.IO) {
-        prefs.edit().putBoolean(KEY_EQ_ENABLED, enabled).apply()
+        prefs.edit { putBoolean(KEY_EQ_ENABLED, enabled) }
     }
 
     /** Null when nothing has been saved yet -- the caller falls back to a flat (all-zero) curve. */
@@ -58,7 +59,7 @@ class PlaybackPreferences(private val context: Context) {
     suspend fun saveEqBandGains(gains: List<Float>) = withContext(Dispatchers.IO) {
         val array = JSONArray()
         gains.forEach { array.put(it.toDouble()) }
-        prefs.edit().putString(KEY_EQ_BAND_GAINS, array.toString()).apply()
+        prefs.edit { putString(KEY_EQ_BAND_GAINS, array.toString()) }
     }
 
     private companion object {

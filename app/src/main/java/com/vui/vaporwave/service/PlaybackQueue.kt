@@ -1,8 +1,8 @@
 package com.vui.vaporwave.service
 
-import android.net.Uri
 import android.os.Bundle
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -36,7 +36,7 @@ internal object PlaybackQueue {
                     .setTitle(args.getString(VaporwavePlaybackService.EXTRA_QUEUE_TITLE))
                     .setArtist(args.getString(VaporwavePlaybackService.EXTRA_QUEUE_ARTIST))
                     .setAlbumTitle(args.getString(VaporwavePlaybackService.EXTRA_QUEUE_ALBUM))
-                    .setArtworkUri(args.getString(VaporwavePlaybackService.EXTRA_QUEUE_ARTWORK)?.let { Uri.parse(it) })
+                    .setArtworkUri(args.getString(VaporwavePlaybackService.EXTRA_QUEUE_ARTWORK)?.let { it.toUri() })
                     .setExtras(
                         Bundle().apply {
                             putBoolean(VaporwavePlaybackService.EXTRA_USER_QUEUED, true)

@@ -65,6 +65,7 @@ fun SearchScreen(
      * lifetime isn't reliable for that.
      */
     openSequence: Int,
+    modifier: Modifier = Modifier,
     /** False when this card is being brought back (not freshly opened), so it shouldn't raise the keyboard. */
     autoFocus: Boolean = true,
     /** Most-recent-first list of previously completed searches, shown while [query] is blank. */
@@ -85,8 +86,7 @@ fun SearchScreen(
     onSkipPreviousClick: () -> Unit,
     onExpandNowPlaying: () -> Unit,
     onNowPlayingDragDelta: (Float) -> Unit,
-    onNowPlayingDragStopped: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    onNowPlayingDragStopped: (Float) -> Unit
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current

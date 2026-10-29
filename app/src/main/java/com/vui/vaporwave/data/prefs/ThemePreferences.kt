@@ -1,6 +1,7 @@
 package com.vui.vaporwave.data.prefs
 
 import android.content.Context
+import androidx.core.content.edit
 import com.vui.vaporwave.model.CustomThemeSettings
 import com.vui.vaporwave.model.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -21,11 +22,11 @@ class ThemePreferences(private val context: Context) {
     }
 
     suspend fun setSeenSwipeHint() = withContext(Dispatchers.IO) {
-        prefs.edit().putBoolean(KEY_SEEN_SWIPE_HINT, true).apply()
+        prefs.edit { putBoolean(KEY_SEEN_SWIPE_HINT, true) }
     }
 
     suspend fun saveUseVaporwaveTheme(useVaporwave: Boolean) = withContext(Dispatchers.IO) {
-        prefs.edit().putBoolean(KEY_USE_VAPORWAVE_THEME, useVaporwave).apply()
+        prefs.edit { putBoolean(KEY_USE_VAPORWAVE_THEME, useVaporwave) }
     }
 
     /**
@@ -69,7 +70,7 @@ class ThemePreferences(private val context: Context) {
     }
 
     suspend fun saveThemeMode(mode: ThemeMode) = withContext(Dispatchers.IO) {
-        prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+        prefs.edit { putString(KEY_THEME_MODE, mode.name) }
     }
 
     suspend fun loadUseMaterialYou(): Boolean = withContext(Dispatchers.IO) {
@@ -77,7 +78,7 @@ class ThemePreferences(private val context: Context) {
     }
 
     suspend fun saveUseMaterialYou(enabled: Boolean) = withContext(Dispatchers.IO) {
-        prefs.edit().putBoolean(KEY_USE_MATERIAL_YOU, enabled).apply()
+        prefs.edit { putBoolean(KEY_USE_MATERIAL_YOU, enabled) }
     }
 
     suspend fun loadUseOledBlack(): Boolean = withContext(Dispatchers.IO) {
@@ -85,7 +86,7 @@ class ThemePreferences(private val context: Context) {
     }
 
     suspend fun saveUseOledBlack(enabled: Boolean) = withContext(Dispatchers.IO) {
-        prefs.edit().putBoolean(KEY_USE_OLED_BLACK, enabled).apply()
+        prefs.edit { putBoolean(KEY_USE_OLED_BLACK, enabled) }
     }
 
     // Custom theme colour (separate for light and dark), the recently used colours, and how many
@@ -96,22 +97,22 @@ class ThemePreferences(private val context: Context) {
     )
 
     fun saveCustomTheme(settings: CustomThemeSettings) {
-        prefs.edit().apply {
+        prefs.edit {
             settings.lightColor?.let { putInt(KEY_CUSTOM_LIGHT_COLOR, it) } ?: remove(KEY_CUSTOM_LIGHT_COLOR)
             settings.darkColor?.let { putInt(KEY_CUSTOM_DARK_COLOR, it) } ?: remove(KEY_CUSTOM_DARK_COLOR)
-        }.apply()
+        }
     }
 
     fun loadRecentColors(): List<Int> = prefs.getString(KEY_RECENT_COLORS, "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }
 
     fun saveRecentColors(colors: List<Int>) {
-        prefs.edit().putString(KEY_RECENT_COLORS, colors.joinToString(",")).apply()
+        prefs.edit { putString(KEY_RECENT_COLORS, colors.joinToString(",")) }
     }
 
     fun loadArtworkNoteShows(): Int = prefs.getInt(KEY_ARTWORK_NOTE_SHOWS, 0)
 
     fun saveArtworkNoteShows(count: Int) {
-        prefs.edit().putInt(KEY_ARTWORK_NOTE_SHOWS, count).apply()
+        prefs.edit { putInt(KEY_ARTWORK_NOTE_SHOWS, count) }
     }
 
     // On by default: a fresh install gets the artwork-coloured Now Playing.
@@ -120,7 +121,7 @@ class ThemePreferences(private val context: Context) {
     }
 
     suspend fun saveUseArtworkColors(enabled: Boolean) = withContext(Dispatchers.IO) {
-        prefs.edit().putBoolean(KEY_USE_ARTWORK_COLORS, enabled).apply()
+        prefs.edit { putBoolean(KEY_USE_ARTWORK_COLORS, enabled) }
     }
 
     /** Synchronous, non-suspend read -- see useVaporwaveThemeSync's doc for why (used by
@@ -132,7 +133,7 @@ class ThemePreferences(private val context: Context) {
     }
 
     suspend fun saveSkipSplashScreen(enabled: Boolean) = withContext(Dispatchers.IO) {
-        prefs.edit().putBoolean(KEY_SKIP_SPLASH_SCREEN, enabled).apply()
+        prefs.edit { putBoolean(KEY_SKIP_SPLASH_SCREEN, enabled) }
     }
 
     /**

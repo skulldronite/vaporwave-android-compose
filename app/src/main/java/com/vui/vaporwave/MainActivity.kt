@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.media.audiofx.AudioEffect
 import android.net.Uri
 import android.os.Bundle
@@ -16,6 +15,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.graphics.toColorInt
 import com.vui.vaporwave.model.ThemeMode
 import com.vui.vaporwave.ui.MusicViewModel
 import com.vui.vaporwave.ui.app.AppRoot
@@ -35,7 +36,7 @@ class MainActivity : ComponentActivity() {
         // window's first frame is actually presented -- replacing that static guess with the
         // real computed color the moment enough app code has run to know it (a synchronous prefs
         // read, not the ViewModel's usual async settings load).
-        window.setBackgroundDrawable(ColorDrawable(computeLaunchWindowBackgroundColor()))
+        window.setBackgroundDrawable(computeLaunchWindowBackgroundColor().toDrawable())
 
         enableEdgeToEdge()
         // The manifest already declares adjustNothing, but some OEM skins (observed on a Vivo
@@ -80,8 +81,8 @@ class MainActivity : ComponentActivity() {
         }
         return when {
             effectiveDarkTheme && viewModel.theme.useOledBlackSync() -> Color.BLACK
-            effectiveDarkTheme -> Color.parseColor("#FF0B0813")
-            else -> Color.parseColor("#FFFCF7FD")
+            effectiveDarkTheme -> "#FF0B0813".toColorInt()
+            else -> "#FFFCF7FD".toColorInt()
         }
     }
 

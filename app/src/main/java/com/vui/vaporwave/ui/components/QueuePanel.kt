@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,7 +76,7 @@ fun QueuePanel(
     // local, partly reordered copy has to stay put or the row under the finger would jump.
     var items by remember { mutableStateOf(entries) }
     var draggedPosition by remember { mutableStateOf<Int?>(null) }
-    var dragStartPosition by remember { mutableStateOf(0) }
+    var dragStartPosition by remember { mutableIntStateOf(0) }
     var dragOffsetPx by remember { mutableFloatStateOf(0f) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()

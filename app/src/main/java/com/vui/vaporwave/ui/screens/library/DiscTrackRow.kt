@@ -45,11 +45,11 @@ fun DiscTrackRow(
     track: AudioTrack,
     isPlayingThisTrack: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     onAddToQueue: () -> Unit = {},
     onAddToPlaylist: () -> Unit,
     onShare: () -> Unit,
     onTrackDetails: () -> Unit,
-    modifier: Modifier = Modifier,
     // A stable display number -- see [stableTrackNumbers]. Both callers (album detail and
     // artist detail's Tracks view) pass one in explicitly rather than relying on this default,
     // so that an untagged track still gets a number instead of leaving this blank.

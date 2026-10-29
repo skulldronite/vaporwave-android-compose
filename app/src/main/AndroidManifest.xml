@@ -30,7 +30,6 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="unspecified"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -49,10 +48,14 @@
         </activity>
 
         <!-- Media3 Background Playback Service -->
+        <!-- Exported on purpose: Media3 requires it so the system media notification, Bluetooth
+             and other media controllers can bind to the session. The service only hands out the
+             session to controllers, which the session callback accepts. -->
         <service
             android:name=".service.VaporwavePlaybackService"
             android:foregroundServiceType="mediaPlayback"
-            android:exported="true">
+            android:exported="true"
+            tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
                 <action android:name="android.intent.action.MEDIA_BUTTON" />

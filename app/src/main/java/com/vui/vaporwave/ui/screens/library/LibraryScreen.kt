@@ -52,10 +52,10 @@ fun LibraryScreen(
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (Long) -> Unit,
     onOpenSpotlight: (SpotlightCategory) -> Unit,
+    modifier: Modifier = Modifier,
     onAddToQueue: (AudioTrack) -> Unit = {},
     onAddToPlaylist: (AudioTrack) -> Unit = {},
     onOpenTrackDetails: (AudioTrack) -> Unit = {},
-    modifier: Modifier = Modifier,
     // Hoisted (controlled), not owned here -- see ReachabilityPullBox's doc for why. Read by
     // every tab's own ReachabilityPullBox below, so a pull triggered on one tab (or before
     // switching away to another top-level destination entirely) is still reflected once you

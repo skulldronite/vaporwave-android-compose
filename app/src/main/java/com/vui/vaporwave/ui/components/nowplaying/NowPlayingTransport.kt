@@ -24,7 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -89,7 +89,7 @@ internal fun NowPlayingTransport(
         // Skip Previous -- bumps a little bigger then settles back, on every tap.
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
             val previousBump = remember { Animatable(1f) }
-            var previousBumpTrigger by remember { mutableStateOf(0) }
+            var previousBumpTrigger by remember { mutableIntStateOf(0) }
             val scope = rememberCoroutineScope()
             LaunchedEffect(previousBumpTrigger) {
                 if (previousBumpTrigger > 0) {
@@ -169,7 +169,7 @@ internal fun NowPlayingTransport(
         // Skip Next -- same bump as Previous.
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
             val nextBump = remember { Animatable(1f) }
-            var nextBumpTrigger by remember { mutableStateOf(0) }
+            var nextBumpTrigger by remember { mutableIntStateOf(0) }
             LaunchedEffect(nextBumpTrigger) {
                 if (nextBumpTrigger > 0) {
                     nextBump.animateTo(1.25f, tween(120))

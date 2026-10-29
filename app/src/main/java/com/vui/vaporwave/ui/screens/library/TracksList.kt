@@ -43,11 +43,11 @@ internal fun TracksList(
     onTrackClick: (AudioTrack) -> Unit,
     onOpenFileClick: () -> Unit,
     onShufflePlay: (List<AudioTrack>) -> Unit,
+    modifier: Modifier = Modifier,
     onAddToQueue: (AudioTrack) -> Unit = {},
     onAddToPlaylist: (AudioTrack) -> Unit = {},
     onShare: (AudioTrack) -> Unit = {},
     onOpenTrackDetails: (AudioTrack) -> Unit = {},
-    modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState()
 ) {
     if (tracks.isEmpty()) {

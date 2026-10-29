@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,7 +67,7 @@ internal fun SearchResults(
     // so hiding/showing it animates only a translation/alpha and never changes
     // the list's own size mid-scroll (which would re-measure it every frame).
     var isToolbarVisible by remember { mutableStateOf(true) }
-    var toolbarHeightPx by remember { mutableStateOf(0) }
+    var toolbarHeightPx by remember { mutableIntStateOf(0) }
     val toolbarHideFraction by animateFloatAsState(
         targetValue = if (isToolbarVisible) 0f else 1f,
         animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),

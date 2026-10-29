@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,7 +56,7 @@ internal fun PreciseScrollbar(
     indexOffset: Int = 0
 ) {
     val coroutineScope = rememberCoroutineScope()
-    var trackHeightPx by remember { mutableStateOf(0f) }
+    var trackHeightPx by remember { mutableFloatStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
 
     // layoutInfo changes on every frame of a scroll, so reading it directly in the composable

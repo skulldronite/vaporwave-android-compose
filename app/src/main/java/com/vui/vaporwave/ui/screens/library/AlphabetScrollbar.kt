@@ -20,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -68,7 +69,7 @@ internal fun AlphabetScrollbar(
     onActiveChange: (Boolean) -> Unit = {}
 ) {
     val currentOnActiveChange by rememberUpdatedState(onActiveChange)
-    var trackHeightPx by remember { mutableStateOf(0f) }
+    var trackHeightPx by remember { mutableFloatStateOf(0f) }
 
     // First index in `labels` for each letter; labels that don't start with A-Z group under '#'.
     val letterIndex = remember(labels) {

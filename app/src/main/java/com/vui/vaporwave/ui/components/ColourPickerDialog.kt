@@ -20,6 +20,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,7 +46,7 @@ private val DefaultSeed = Color(0xFF6750A4)
 /** One mode's (light or dark) working copy while the picker is open. */
 internal class ModeDraft(initialColor: Int?) {
     var isSet by mutableStateOf(initialColor != null)
-    var hue by mutableStateOf(0f)
+    var hue by mutableFloatStateOf(0f)
 
     init {
         setFromColor(initialColor ?: DefaultSeed.toArgbInt())

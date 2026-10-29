@@ -46,6 +46,7 @@ fun ArtistDetailScreen(
     onTrackClick: (AudioTrack) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onShufflePlay: (List<AudioTrack>) -> Unit,
+    modifier: Modifier = Modifier,
     onAddToQueue: (AudioTrack) -> Unit = {},
     onAddToPlaylist: (AudioTrack) -> Unit,
     onOpenTrackDetails: (AudioTrack) -> Unit,
@@ -53,8 +54,7 @@ fun ArtistDetailScreen(
     // rather than through Scaffold's innerPadding, so this is the mini player's real measured
     // height rather than a guess -- letting the list scroll fully clear of it regardless of the
     // device's navigation bar style/inset, which a fixed dp constant can't account for.
-    bottomContentPadding: Dp = 120.dp,
-    modifier: Modifier = Modifier
+    bottomContentPadding: Dp = 120.dp
 ) {
     // rememberSaveable, not remember: opening an album from the Albums grid pushes it on top of
     // this screen in the library-detail stack, which disposes this composable outright rather

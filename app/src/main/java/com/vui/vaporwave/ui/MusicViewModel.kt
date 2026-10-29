@@ -208,6 +208,5 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         playerEvents.stopProgressTracker()
         player.release()
-        super.onCleared()
     }
 }

@@ -1,7 +1,8 @@
 package com.vui.vaporwave.data.prefs
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import com.vui.vaporwave.model.PlayStat
 import com.vui.vaporwave.model.Playlist
 import com.vui.vaporwave.model.RecentAudioEntry
@@ -26,7 +27,7 @@ class LibraryPreferences(private val context: Context) {
     }
 
     suspend fun saveFavouriteIds(ids: Set<Long>) = withContext(Dispatchers.IO) {
-        prefs.edit().putStringSet(KEY_FAVOURITE_IDS, ids.mapTo(HashSet()) { it.toString() }).apply()
+        prefs.edit { putStringSet(KEY_FAVOURITE_IDS, ids.mapTo(HashSet()) { it.toString() }) }
     }
 
     suspend fun loadPlaylists(): List<Playlist> = withContext(Dispatchers.IO) {
@@ -61,7 +62,7 @@ class LibraryPreferences(private val context: Context) {
             }
             array.put(obj)
         }
-        prefs.edit().putString(KEY_PLAYLISTS, array.toString()).apply()
+        prefs.edit { putString(KEY_PLAYLISTS, array.toString()) }
     }
 
     suspend fun loadPlayStats(): Map<Long, PlayStat> = withContext(Dispatchers.IO) {
@@ -87,7 +88,7 @@ class LibraryPreferences(private val context: Context) {
             obj.put("last", stat.lastPlayedAt)
             array.put(obj)
         }
-        prefs.edit().putString(KEY_PLAY_STATS, array.toString()).apply()
+        prefs.edit { putString(KEY_PLAY_STATS, array.toString()) }
     }
 
     suspend fun loadSearchHistory(): List<String> = withContext(Dispatchers.IO) {
@@ -103,7 +104,7 @@ class LibraryPreferences(private val context: Context) {
     suspend fun saveSearchHistory(queries: List<String>) = withContext(Dispatchers.IO) {
         val array = JSONArray()
         queries.forEach { array.put(it) }
-        prefs.edit().putString(KEY_SEARCH_HISTORY, array.toString()).apply()
+        prefs.edit { putString(KEY_SEARCH_HISTORY, array.toString()) }
     }
 
     suspend fun loadRecentlyOpenedFiles(): List<RecentAudioEntry> = withContext(Dispatchers.IO) {
@@ -113,10 +114,10 @@ class LibraryPreferences(private val context: Context) {
             (0 until array.length()).map { i ->
                 val obj = array.getJSONObject(i)
                 RecentAudioEntry(
-                    uri = Uri.parse(obj.getString("uri")),
+                    uri = obj.getString("uri").toUri(),
                     title = obj.getString("title"),
                     openedAtMs = obj.getLong("openedAt"),
-                    artworkUri = obj.optString("artworkUri", "").takeIf { it.isNotEmpty() }?.let { Uri.parse(it) },
+                    artworkUri = obj.optString("artworkUri", "").takeIf { it.isNotEmpty() }?.let { it.toUri() },
                     sizeBytes = obj.optLong("sizeBytes", 0L)
                 )
             }
@@ -138,7 +139,7 @@ class LibraryPreferences(private val context: Context) {
             }
             array.put(obj)
         }
-        prefs.edit().putString(KEY_RECENT_OPENED_FILES, array.toString()).apply()
+        prefs.edit { putString(KEY_RECENT_OPENED_FILES, array.toString()) }
     }
 
     private companion object {
