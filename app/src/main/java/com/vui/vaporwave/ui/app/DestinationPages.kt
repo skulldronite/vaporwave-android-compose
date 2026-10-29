@@ -11,8 +11,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vui.vaporwave.ui.LibraryDetail
 import com.vui.vaporwave.ui.MusicViewModel
 import com.vui.vaporwave.ui.rememberIsLandscape
-import com.vui.vaporwave.ui.screens.EffectsScreen
 import com.vui.vaporwave.ui.screens.FilesScreen
+import com.vui.vaporwave.ui.screens.effects.EffectsScreen
 import com.vui.vaporwave.ui.screens.library.LibraryScreen
 import com.vui.vaporwave.ui.screens.settings.SettingsScreen
 
