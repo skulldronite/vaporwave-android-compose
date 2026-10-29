@@ -37,7 +37,12 @@ import com.vui.vaporwave.model.Playlist
 import com.vui.vaporwave.model.QueueEntry
 import com.vui.vaporwave.model.RecentAudioEntry
 import com.vui.vaporwave.model.ThemeMode
+import com.vui.vaporwave.model.buildAlbumSummaries
+import com.vui.vaporwave.model.buildArtistSummaries
 import com.vui.vaporwave.model.buildGenreSummaries
+import com.vui.vaporwave.model.filterTracks
+import com.vui.vaporwave.model.rankPlayHistory
+import com.vui.vaporwave.model.selectRecentlyAdded
 import com.vui.vaporwave.service.VaporwavePlaybackService
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
@@ -107,18 +112,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         emit(query)
     }
 
-    val filteredTracks: StateFlow<List<AudioTrack>> = combine(_allTracks, debouncedSearchQuery) { tracks, query ->
-        if (query.isBlank()) {
-            tracks
-        } else {
-            tracks.filter {
-                it.title.contains(query, ignoreCase = true) ||
-                    it.artist.contains(query, ignoreCase = true) ||
-                    it.album.contains(query, ignoreCase = true) ||
-                    it.formatBadge.contains(query, ignoreCase = true)
-            }
-        }
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val filteredTracks: StateFlow<List<AudioTrack>> = combine(_allTracks, debouncedSearchQuery, ::filterTracks)
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private val _currentTrack = MutableStateFlow<AudioTrack?>(null)
     val currentTrack: StateFlow<AudioTrack?> = _currentTrack.asStateFlow()
@@ -292,33 +287,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     val pendingWriteRequest: StateFlow<IntentSenderRequest?> = _pendingWriteRequest.asStateFlow()
     private var writeRequestContinuation: CancellableContinuation<Boolean>? = null
 
-    val albums: StateFlow<List<AlbumSummary>> = _allTracks.map { tracks ->
-        tracks.groupBy { it.album }
-            .map { (album, tracksInAlbum) ->
-                AlbumSummary(
-                    name = album,
-                    artist = tracksInAlbum.first().artist,
-                    artworkUri = tracksInAlbum.firstOrNull { it.artworkUri != null }?.artworkUri,
-                    trackCount = tracksInAlbum.size,
-                    latestDateAddedMs = tracksInAlbum.maxOf { it.dateAddedMs }
-                )
-            }
-            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val albums: StateFlow<List<AlbumSummary>> = _allTracks.map(::buildAlbumSummaries)
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    val artists: StateFlow<List<ArtistSummary>> = _allTracks.map { tracks ->
-        tracks.groupBy { it.artist }
-            .map { (artist, tracksByArtist) ->
-                ArtistSummary(
-                    name = artist,
-                    trackCount = tracksByArtist.size,
-                    // Borrow the cover art of one of this artist's albums since standalone artist photos aren't available.
-                    artworkUri = tracksByArtist.firstOrNull { it.artworkUri != null }?.artworkUri,
-                    latestDateAddedMs = tracksByArtist.maxOf { it.dateAddedMs }
-                )
-            }
-            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val artists: StateFlow<List<ArtistSummary>> = _allTracks.map(::buildArtistSummaries)
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     // Not exposed publicly: the UI only ever consumes the mostPlayed/recentlyPlayed views below.
     private val playStats = MutableStateFlow<Map<Long, PlayStat>>(emptyMap())
@@ -328,11 +301,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         buildGenreSummaries(tracks, stats)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    val recentlyAddedTracks: StateFlow<List<AudioTrack>> = _allTracks.map { tracks ->
-        tracks.filter { it.dateAddedMs > 0L }
-            .sortedByDescending { it.dateAddedMs }
-            .take(200)
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val recentlyAddedTracks: StateFlow<List<AudioTrack>> = _allTracks.map(::selectRecentlyAdded)
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     // mostPlayedTracks/recentlyPlayedTracks computed together as one Dispatchers.Default
     // dispatch instead of two independent ones -- both are just different sort orders over the
@@ -341,20 +311,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     // redundancy matters most right at cold start, when it's competing with the initial
     // MediaStore scan and the album/artist grouping passes for the same thread pool.
     private val playHistoryLists: StateFlow<Pair<List<AudioTrack>, List<AudioTrack>>> =
-        combine(_allTracks, playStats) { tracks, stats ->
-            // Ranked by total estimated playtime (play count x duration) rather than raw play
-            // count, so a handful of plays of a long track can outrank many plays of a short one.
-            // Capped at the 125 highest-ranked tracks either way.
-            val mostPlayed = tracks
-                .filter { (stats[it.id]?.playCount ?: 0) > 0 }
-                .sortedByDescending { stats[it.id]!!.playCount.toLong() * it.durationMs }
-                .take(125)
-            val recentlyPlayed = tracks
-                .filter { (stats[it.id]?.lastPlayedAt ?: 0L) > 0L }
-                .sortedByDescending { stats[it.id]!!.lastPlayedAt }
-                .take(125)
-            mostPlayed to recentlyPlayed
-        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList<AudioTrack>() to emptyList())
+        combine(_allTracks, playStats, ::rankPlayHistory)
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList<AudioTrack>() to emptyList())
 
     val mostPlayedTracks: StateFlow<List<AudioTrack>> = playHistoryLists
         .map { it.first }

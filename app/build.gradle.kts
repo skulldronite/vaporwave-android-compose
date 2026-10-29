@@ -79,6 +79,15 @@ kotlin {
     jvmToolchain(17)
 }
 
+// Compose compiler stability/skippability reports, written to app/build/compose_compiler.
+// Opt in with `./gradlew assembleRelease -PcomposeReports`; off by default so normal builds are unaffected.
+if (providers.gradleProperty("composeReports").isPresent) {
+    composeCompiler {
+        reportsDestination = layout.buildDirectory.dir("compose_compiler")
+        metricsDestination = layout.buildDirectory.dir("compose_compiler")
+    }
+}
+
 dependencies {
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)
