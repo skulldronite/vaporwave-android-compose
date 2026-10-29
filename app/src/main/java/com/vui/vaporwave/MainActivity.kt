@@ -107,11 +107,11 @@ import com.vui.vaporwave.ui.MusicViewModel
 import com.vui.vaporwave.ui.SpotlightCategory
 import com.vui.vaporwave.ui.components.ColourPickerDialog
 import com.vui.vaporwave.ui.components.MiniPlayer
-import com.vui.vaporwave.ui.components.NowPlayingSheet
 import com.vui.vaporwave.ui.components.PlaylistPickerDialog
 import com.vui.vaporwave.ui.components.ReachabilityPullBox
 import com.vui.vaporwave.ui.components.TrackArtworkPickerDialog
 import com.vui.vaporwave.ui.components.VaporwaveTopBar
+import com.vui.vaporwave.ui.components.nowplaying.NowPlayingSheet
 import com.vui.vaporwave.ui.rememberIsLandscape
 import com.vui.vaporwave.ui.screens.ArtistDetailScreen
 import com.vui.vaporwave.ui.screens.EffectsScreen
