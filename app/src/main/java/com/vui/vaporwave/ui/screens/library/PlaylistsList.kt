@@ -38,8 +38,8 @@ import coil3.size.Size
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.Playlist
 import com.vui.vaporwave.ui.SpotlightCategory
+import com.vui.vaporwave.ui.formatTotalDuration
 import com.vui.vaporwave.ui.rememberIsLandscape
-import java.util.Locale
 
 @Composable
 internal fun PlaylistsList(
@@ -171,18 +171,5 @@ internal fun PlaylistsList(
                 }
             }
         }
-    }
-}
-
-/** e.g. 3661000ms -> "1:01:01"; under an hour -> "12:34". */
-internal fun formatTotalDuration(totalMs: Long): String {
-    val totalSeconds = totalMs / 1000
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    return if (hours > 0) {
-        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
-    } else {
-        String.format(Locale.US, "%02d:%02d", minutes, seconds)
     }
 }

@@ -1,0 +1,104 @@
+package com.vui.vaporwave.ui.app
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vui.vaporwave.ui.AppDestination
+import com.vui.vaporwave.ui.MusicViewModel
+import com.vui.vaporwave.ui.components.ReachabilityPullBox
+import com.vui.vaporwave.ui.rememberIsLandscape
+
+/**
+ * Switches between Library / Files / FX Studio / Settings with a fade-through crossfade, and
+ * keeps the last three composed off-screen so the first visit to each doesn't stutter.
+ */
+@Composable
+fun DestinationHost(
+    viewModel: MusicViewModel,
+    reachability: ReachabilityState,
+    launchers: AppLaunchers,
+    tracksListState: LazyListState,
+    tracksJumpSignal: Int,
+    onOpenColourPicker: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val destination by viewModel.currentDestination.collectAsStateWithLifecycle()
+
+    Box(modifier = modifier) {
+        // Pre-warms Files/FX Studio/Settings once, immediately, off-screen -- without this, the
+        // very first switch to whichever of them the user visits first pays that screen's own
+        // cold-compose cost (vector icon inflation, `remember`-computed layout, etc.) during the
+        // same frames as the crossfade below, which was enough frame-time competition to make the
+        // fade skip straight to its end instead of animating. Every destination switch after this
+        // warm-up composition reuses an already-warm composition and animates cleanly. Zero-sized
+        // (not zero-alpha): constraining to 0dp means these can never receive touch input.
+        Box(modifier = Modifier.size(0.dp)) {
+            FilesPage(viewModel, launchers.pickAudioFile)
+            EffectsPage(viewModel)
+            SettingsPage(viewModel, onOpenColourPicker, launchers.grantLyricsFolderAccess)
+        }
+
+        // `using null` (as with the library-detail-stack transition) skips AnimatedContent's
+        // default clipping SizeTransform: these destinations are wildly different sizes/shapes
+        // from one another, and that default would clip/zoom across the difference instead of a
+        // clean crossfade.
+        AnimatedContent(
+            targetState = destination,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(220, delayMillis = 90)) togetherWith
+                    fadeOut(animationSpec = tween(90)) using null
+            },
+            label = "destination"
+        ) { targetDestination ->
+            when (targetDestination) {
+                AppDestination.LIBRARY -> LibraryPage(
+                    viewModel = viewModel,
+                    reachability = reachability,
+                    tracksListState = tracksListState,
+                    tracksJumpSignal = tracksJumpSignal,
+                    onPickAudioFile = launchers.pickAudioFile
+                )
+
+                // Library drives the one-handed pull gesture itself; Files / FX Studio / Settings
+                // get the exact same gesture from the same shared component.
+                AppDestination.FILES -> PullBoxed(reachability) {
+                    FilesPage(viewModel, launchers.pickAudioFile)
+                }
+
+                AppDestination.EFFECTS -> PullBoxed(reachability) {
+                    EffectsPage(viewModel)
+                }
+
+                AppDestination.SETTINGS -> PullBoxed(reachability) {
+                    SettingsPage(viewModel, onOpenColourPicker, launchers.grantLyricsFolderAccess)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PullBoxed(reachability: ReachabilityState, content: @Composable () -> Unit) {
+    val isLandscape = rememberIsLandscape()
+    ReachabilityPullBox(
+        pullProgress = reachability.pullProgress.floatValue,
+        onPullProgressChanged = { reachability.pullProgress.floatValue = it },
+        isLocked = reachability.isActive(isLandscape),
+        isEnabled = !isLandscape,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        content()
+    }
+}
