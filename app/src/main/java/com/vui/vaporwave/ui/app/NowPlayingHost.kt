@@ -51,13 +51,13 @@ fun NowPlayingHost(
     val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
     val playbackPositionState = viewModel.playbackPosition.collectAsStateWithLifecycle()
     val duration by viewModel.duration.collectAsStateWithLifecycle()
-    val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
-    val playbackSpeed by viewModel.playbackSpeed.collectAsStateWithLifecycle()
-    val isSlowedAndReverb by viewModel.isSlowedAndReverb.collectAsStateWithLifecycle()
+    val lyrics by viewModel.lyricsState.lyrics.collectAsStateWithLifecycle()
+    val playbackSpeed by viewModel.effects.playbackSpeed.collectAsStateWithLifecycle()
+    val isSlowedAndReverb by viewModel.effects.isSlowedAndReverb.collectAsStateWithLifecycle()
     val repeatMode by viewModel.repeatMode.collectAsStateWithLifecycle()
     val isShuffle by viewModel.isShuffleEnabled.collectAsStateWithLifecycle()
     val favouriteTrackIds by viewModel.userData.favouriteTrackIds.collectAsStateWithLifecycle()
-    val queue by viewModel.queue.collectAsStateWithLifecycle()
+    val queue by viewModel.playbackQueue.queue.collectAsStateWithLifecycle()
     val useArtworkColors by viewModel.theme.useArtworkColors.collectAsStateWithLifecycle()
     val useVaporwaveTheme by viewModel.theme.useVaporwaveTheme.collectAsStateWithLifecycle()
     val useMaterialYou by viewModel.theme.useMaterialYou.collectAsStateWithLifecycle()
@@ -98,20 +98,20 @@ fun NowPlayingHost(
         useThemeGlow = useVaporwaveTheme ||
             (useMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ||
             customTheme.colorFor(isEffectivelyDark) != null,
-        onQueueEntryClick = { position -> viewModel.playQueueEntry(position) },
-        onQueueMove = { from, to -> viewModel.moveQueueItem(from, to) },
-        onQueueOpened = { viewModel.ensureQueueLoaded() },
+        onQueueEntryClick = { position -> viewModel.playbackQueue.playQueueEntry(position) },
+        onQueueMove = { from, to -> viewModel.playbackQueue.moveQueueItem(from, to) },
+        onQueueOpened = { viewModel.playbackQueue.ensureQueueLoaded() },
         isOneHandedModeEnabled = reachability.isLocked,
         onToggleOneHandedMode = { reachability.toggleLocked() },
         onDismiss = { viewModel.navigation.setNowPlayingExpanded(false) },
-        onPlayPause = { viewModel.togglePlayPause() },
-        onSeekTo = { viewModel.seekTo(it) },
-        onSeekBy = { viewModel.seekBy(it) },
-        onSkipNext = { viewModel.skipToNext() },
-        onSkipPrevious = { viewModel.skipToPrevious() },
-        onToggleRepeat = { viewModel.cycleRepeatMode() },
-        onToggleShuffle = { viewModel.toggleShuffle() },
-        onSetSpeedAndPitch = { speed, pitch -> viewModel.setSpeedAndPitch(speed, pitch) },
+        onPlayPause = { viewModel.transport.togglePlayPause() },
+        onSeekTo = { viewModel.transport.seekTo(it) },
+        onSeekBy = { viewModel.transport.seekBy(it) },
+        onSkipNext = { viewModel.transport.skipToNext() },
+        onSkipPrevious = { viewModel.transport.skipToPrevious() },
+        onToggleRepeat = { viewModel.transport.cycleRepeatMode() },
+        onToggleShuffle = { viewModel.transport.toggleShuffle() },
+        onSetSpeedAndPitch = { speed, pitch -> viewModel.effects.setSpeedAndPitch(speed, pitch) },
         onOpenEffects = { handoff.openFullPage(viewModel, AppDestination.EFFECTS) },
         onOpenAlbum = {
             currentTrack?.let { handoff.openDetail(viewModel, LibraryDetail.Album(it.album)) }

@@ -60,7 +60,7 @@ fun rememberAppLaunchers(
     ) { uri: Uri? ->
         uri?.let {
             takePersistableReadPermission(it)
-            viewModel.setLyricsTreeUri(it)
+            viewModel.lyricsState.setLyricsTreeUri(it)
         }
     }
 

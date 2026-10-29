@@ -1,7 +1,9 @@
 package com.vui.vaporwave.service
 
 import android.os.Bundle
+import androidx.annotation.OptIn
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
@@ -12,6 +14,7 @@ import com.google.common.util.concurrent.ListenableFuture
  * Accepts the app's own controller with the full command set, and routes the three custom session
  * commands (equalizer, add to queue, move in queue) to the service's handlers.
  */
+@OptIn(UnstableApi::class)
 internal class PlaybackSessionCallback(
     private val onEqualizer: (enabled: Boolean, gains: FloatArray?) -> Unit,
     private val onQueueAdd: (Bundle) -> Unit,

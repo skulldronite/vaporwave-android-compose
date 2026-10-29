@@ -3,7 +3,9 @@ package com.vui.vaporwave.service
 import android.content.Context
 import android.content.Intent
 import android.media.audiofx.AudioEffect
+import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
 
 /**
  * Tells the system (and any app listening for it -- Dolby/Dirac/Samsung sound panels, Wavelet,
@@ -11,6 +13,7 @@ import androidx.media3.common.C
  * framework doesn't send this on a player's behalf: every media app has to broadcast it itself,
  * which is what lets those DSPs process this app's audio the way they do for other players.
  */
+@OptIn(UnstableApi::class)
 internal class AudioEffectSession(private val context: Context) {
 
     // The session id last announced via ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION, so it can be

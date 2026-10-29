@@ -2,7 +2,9 @@ package com.vui.vaporwave.service
 
 import android.media.audiofx.Equalizer
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -15,6 +17,7 @@ import kotlinx.coroutines.launch
  * ExoPlayer -- MediaController on the ViewModel side never sees a session id at all. UI requests
  * reach this through the COMMAND_EQ_APPLY custom session command.
  */
+@OptIn(UnstableApi::class)
 internal class EqualizerController(private val scope: CoroutineScope) {
 
     private var equalizer: Equalizer? = null

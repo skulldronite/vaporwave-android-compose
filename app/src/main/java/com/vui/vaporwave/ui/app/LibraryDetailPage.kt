@@ -67,11 +67,11 @@ fun LibraryDetailPage(
             albumGroups = albumGroups,
             currentTrack = currentTrack,
             onBack = { viewModel.navigation.closeLibraryDetail() },
-            onTrackClick = { track -> viewModel.playTrack(track, artistTracks) },
+            onTrackClick = { track -> viewModel.playbackQueue.playTrack(track, artistTracks) },
             onOpenAlbum = { albumName -> viewModel.navigation.openLibraryDetail(LibraryDetail.Album(albumName)) },
-            onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
+            onShufflePlay = { pool -> viewModel.transport.playRandomAndShuffle(pool) },
             onAddToQueue = { track ->
-                viewModel.addToQueue(track)
+                viewModel.playbackQueue.addToQueue(track)
                 Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
             },
             onAddToPlaylist = { track -> viewModel.userData.openPlaylistPicker(track) },
@@ -192,8 +192,8 @@ fun LibraryDetailPage(
             tracks = payload.tracks,
             currentTrack = currentTrack,
             onBack = { viewModel.navigation.closeLibraryDetail() },
-            onTrackClick = { track -> viewModel.playTrack(track, payload.tracks) },
-            onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
+            onTrackClick = { track -> viewModel.playbackQueue.playTrack(track, payload.tracks) },
+            onShufflePlay = { pool -> viewModel.transport.playRandomAndShuffle(pool) },
             showToolbar = payload.showToolbar,
             heroArtwork = payload.heroArtwork,
             showTrackArtwork = payload.showTrackArtwork,
@@ -202,7 +202,7 @@ fun LibraryDetailPage(
             splitInLandscape = payload.splitInLandscape,
             alphabetScrollbarOverLetters = payload.alphabetScrollbarOverLetters,
             onAddToQueue = { track ->
-                viewModel.addToQueue(track)
+                viewModel.playbackQueue.addToQueue(track)
                 Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
             },
             onAddToPlaylist = { track -> viewModel.userData.openPlaylistPicker(track) },

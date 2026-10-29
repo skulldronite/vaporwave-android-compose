@@ -60,16 +60,16 @@ fun LibraryPage(
         currentTab = currentLibraryTab,
         onTabChanged = { viewModel.navigation.setCurrentLibraryTab(it) },
         onSwipeDetected = { viewModel.navigation.dismissSwipeHint() },
-        onTrackClick = { track, context -> viewModel.playTrack(track, context) },
+        onTrackClick = { track, context -> viewModel.playbackQueue.playTrack(track, context) },
         onOpenFileClick = onPickAudioFile,
-        onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
+        onShufflePlay = { pool -> viewModel.transport.playRandomAndShuffle(pool) },
         onOpenAlbum = { name -> viewModel.navigation.openLibraryDetail(LibraryDetail.Album(name)) },
         onOpenGenre = { name -> viewModel.navigation.openLibraryDetail(LibraryDetail.Genre(name)) },
         onOpenArtist = { name -> viewModel.navigation.openLibraryDetail(LibraryDetail.Artist(name)) },
         onOpenPlaylist = { id -> viewModel.navigation.openLibraryDetail(LibraryDetail.PlaylistDetail(id)) },
         onOpenSpotlight = { category -> viewModel.navigation.openLibraryDetail(LibraryDetail.Spotlight(category)) },
         onAddToQueue = { track ->
-            viewModel.addToQueue(track)
+            viewModel.playbackQueue.addToQueue(track)
             Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
         },
         onAddToPlaylist = { track -> viewModel.userData.openPlaylistPicker(track) },
@@ -95,19 +95,19 @@ fun FilesPage(viewModel: MusicViewModel, onPickAudioFile: () -> Unit) {
 
 @Composable
 fun EffectsPage(viewModel: MusicViewModel) {
-    val playbackSpeed by viewModel.playbackSpeed.collectAsStateWithLifecycle()
-    val playbackPitch by viewModel.playbackPitch.collectAsStateWithLifecycle()
-    val isSlowedAndReverb by viewModel.isSlowedAndReverb.collectAsStateWithLifecycle()
-    val isEqEnabled by viewModel.isEqEnabled.collectAsStateWithLifecycle()
-    val eqBandGains by viewModel.eqBandGains.collectAsStateWithLifecycle()
+    val playbackSpeed by viewModel.effects.playbackSpeed.collectAsStateWithLifecycle()
+    val playbackPitch by viewModel.effects.playbackPitch.collectAsStateWithLifecycle()
+    val isSlowedAndReverb by viewModel.effects.isSlowedAndReverb.collectAsStateWithLifecycle()
+    val isEqEnabled by viewModel.effects.isEqEnabled.collectAsStateWithLifecycle()
+    val eqBandGains by viewModel.effects.eqBandGains.collectAsStateWithLifecycle()
     EffectsScreen(
         currentSpeed = playbackSpeed,
         currentPitch = playbackPitch,
         isSlowedAndReverb = isSlowedAndReverb,
-        onSetSpeedAndPitch = { speed, pitch -> viewModel.setSpeedAndPitch(speed, pitch) },
+        onSetSpeedAndPitch = { speed, pitch -> viewModel.effects.setSpeedAndPitch(speed, pitch) },
         isEqEnabled = isEqEnabled,
         eqBandGains = eqBandGains,
-        onSetEqualizer = { enabled, gains -> viewModel.setEqualizer(enabled, gains) }
+        onSetEqualizer = { enabled, gains -> viewModel.effects.setEqualizer(enabled, gains) }
     )
 }
 
@@ -125,7 +125,7 @@ fun SettingsPage(
     val customTheme by viewModel.theme.customTheme.collectAsStateWithLifecycle()
     val artworkColorsNoteVisible by viewModel.theme.artworkColorsNoteVisible.collectAsStateWithLifecycle()
     val skipSplashScreen by viewModel.theme.skipSplashScreen.collectAsStateWithLifecycle()
-    val lyricsTreeUri by viewModel.lyricsTreeUri.collectAsStateWithLifecycle()
+    val lyricsTreeUri by viewModel.lyricsState.lyricsTreeUri.collectAsStateWithLifecycle()
     val isEffectivelyDark = themeMode.isEffectivelyDark()
     SettingsScreen(
         themeMode = themeMode,

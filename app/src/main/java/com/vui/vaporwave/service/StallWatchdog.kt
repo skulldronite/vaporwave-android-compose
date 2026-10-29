@@ -1,7 +1,9 @@
 package com.vui.vaporwave.service
 
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -17,6 +19,7 @@ import kotlin.math.abs
  * isPlaying changes so it's never running while genuinely paused, buffering (e.g. a normal
  * network/disk stall between tracks), or seeking, none of which should look like a stall.
  */
+@OptIn(UnstableApi::class)
 internal class StallWatchdog(
     private val scope: CoroutineScope,
     private val player: () -> ExoPlayer?,
