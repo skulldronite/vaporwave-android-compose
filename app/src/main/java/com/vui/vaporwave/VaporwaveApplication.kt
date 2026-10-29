@@ -15,7 +15,9 @@ import com.vui.vaporwave.service.ContentUriBitmapLoader
  * other thumbnails decoded once don't need re-decoding from MediaStore on a future cold start,
  * and a memory cache sized deliberately for same-session reuse.
  */
-class VaporwaveApplication : Application(), SingletonImageLoader.Factory {
+class VaporwaveApplication :
+    Application(),
+    SingletonImageLoader.Factory {
 
     // Shared (not one-per-consumer) so a prewarm kicked off from MusicViewModel (a track tap, a
     // shuffle pick) and the actual load VaporwavePlaybackService's MediaSession triggers for the
@@ -23,23 +25,21 @@ class VaporwaveApplication : Application(), SingletonImageLoader.Factory {
     // cache nothing else ever reads from.
     val notificationBitmapLoader: ContentUriBitmapLoader by lazy { ContentUriBitmapLoader(this) }
 
-    override fun newImageLoader(context: PlatformContext): ImageLoader {
-        return ImageLoader.Builder(context)
-            .components {
-                add(AudioThumbnailKeyer())
-                add(AudioThumbnailFetcher.Factory())
-            }
-            .memoryCache {
-                MemoryCache.Builder()
-                    .maxSizePercent(context, percent = 0.25)
-                    .build()
-            }
-            .diskCache {
-                DiskCache.Builder()
-                    .directory(cacheDir.resolve("thumbnail_cache"))
-                    .maxSizeBytes(250L * 1024 * 1024)
-                    .build()
-            }
-            .build()
-    }
+    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+        .components {
+            add(AudioThumbnailKeyer())
+            add(AudioThumbnailFetcher.Factory())
+        }
+        .memoryCache {
+            MemoryCache.Builder()
+                .maxSizePercent(context, percent = 0.25)
+                .build()
+        }
+        .diskCache {
+            DiskCache.Builder()
+                .directory(cacheDir.resolve("thumbnail_cache"))
+                .maxSizeBytes(250L * 1024 * 1024)
+                .build()
+        }
+        .build()
 }

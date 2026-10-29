@@ -1,5 +1,6 @@
 package com.vui.vaporwave.ui.screens
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,9 +18,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import com.vui.vaporwave.ui.rememberIsLandscape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -37,12 +35,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -74,13 +74,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import android.net.Uri
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.size.Size
 import com.vui.vaporwave.model.AudioTrack
-import kotlin.math.roundToInt
+import com.vui.vaporwave.ui.rememberIsLandscape
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Which of the artist screen's two layouts is showing. Always starts on Tracks when reopened. */
 enum class ArtistViewMode { TRACKS, ALBUMS }
@@ -103,16 +103,15 @@ data class ArtistAlbumGroup(
 )
 
 /** Groups an artist's tracks by album, sorted within each album by disc then track number. */
-fun groupArtistTracksByAlbum(tracks: List<AudioTrack>): List<ArtistAlbumGroup> =
-    tracks.groupBy { it.album }
-        .map { (albumName, albumTracks) ->
-            ArtistAlbumGroup(
-                name = albumName,
-                year = albumTracks.firstOrNull { it.year > 0 }?.year ?: 0,
-                artworkUri = albumTracks.firstOrNull { it.artworkUri != null }?.artworkUri,
-                tracks = albumTracks.sortedWith(compareBy({ it.discNumber }, { it.trackNumber }))
-            )
-        }
+fun groupArtistTracksByAlbum(tracks: List<AudioTrack>): List<ArtistAlbumGroup> = tracks.groupBy { it.album }
+    .map { (albumName, albumTracks) ->
+        ArtistAlbumGroup(
+            name = albumName,
+            year = albumTracks.firstOrNull { it.year > 0 }?.year ?: 0,
+            artworkUri = albumTracks.firstOrNull { it.artworkUri != null }?.artworkUri,
+            tracks = albumTracks.sortedWith(compareBy({ it.discNumber }, { it.trackNumber }))
+        )
+    }
 
 /**
  * Artist detail's own screen -- structurally unlike album detail (which this used to share via
@@ -196,8 +195,11 @@ fun ArtistDetailScreen(
     val albumsModeGroups = remember(albumGroups, albumSort) {
         when (albumSort) {
             ArtistAlbumSortOption.NAME -> albumGroups.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+
             ArtistAlbumSortOption.LONGEST -> albumGroups.sortedByDescending { g -> g.tracks.sumOf { it.durationMs } }
+
             ArtistAlbumSortOption.SHORTEST -> albumGroups.sortedBy { g -> g.tracks.sumOf { it.durationMs } }
+
             // Untagged (year == 0) albums sink to the bottom regardless of direction -- there's no
             // sane place to put "unknown" in a chronological order.
             ArtistAlbumSortOption.RELEASE_ORDER -> albumGroups.sortedWith(
@@ -285,6 +287,7 @@ fun ArtistDetailScreen(
                             }
                         }
                     }
+
                     ArtistViewMode.ALBUMS -> {
                         albumsModeGroups.chunked(3).forEach { row ->
                             Row(
@@ -577,7 +580,7 @@ private fun ArtistModeToolbar(
                 var isSortMenuExpanded by remember { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { isSortMenuExpanded = true }) {
-                        Icon(imageVector = Icons.Default.Sort, contentDescription = "Sort albums")
+                        Icon(imageVector = Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort albums")
                     }
                     DropdownMenu(
                         expanded = isSortMenuExpanded,

@@ -4,7 +4,6 @@ import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.MediaStore
-import android.util.Size as AndroidSize
 import coil3.ImageLoader
 import coil3.decode.DataSource
 import coil3.decode.ImageSource
@@ -16,12 +15,13 @@ import coil3.request.Options
 import coil3.size.Size
 import coil3.size.pxOrElse
 import coil3.toAndroidUri
+import okio.Buffer
+import okio.FileSystem
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
-import okio.Buffer
-import okio.FileSystem
+import android.util.Size as AndroidSize
 
 /**
  * Coil3 is multiplatform and dispatches fetchers against its own [coil3.Uri] type, not

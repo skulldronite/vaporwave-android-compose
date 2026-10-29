@@ -5,7 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Size
+import androidx.annotation.OptIn
 import androidx.media3.common.util.BitmapLoader
+import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import java.util.Collections
@@ -32,6 +34,7 @@ import java.util.concurrent.Executors
  * lookahead to the next queued item) can kick off the load ahead of when Media3 would otherwise
  * first ask for it, so by the time it does ask, the bitmap is often already sitting in cache.
  */
+@OptIn(UnstableApi::class)
 class ContentUriBitmapLoader(private val context: Context) : BitmapLoader {
 
     // A couple of worker threads rather than one: a prewarm request for the next track must not
@@ -43,16 +46,14 @@ class ContentUriBitmapLoader(private val context: Context) : BitmapLoader {
     // library's worth of artwork over time.
     private val cache = Collections.synchronizedMap(
         object : LinkedHashMap<Uri, ListenableFuture<Bitmap>>(MAX_CACHE_ENTRIES, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Uri, ListenableFuture<Bitmap>>): Boolean =
-                size > MAX_CACHE_ENTRIES
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Uri, ListenableFuture<Bitmap>>): Boolean = size > MAX_CACHE_ENTRIES
         }
     )
 
-    override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> =
-        executor.submit<Bitmap> {
-            BitmapFactory.decodeByteArray(data, 0, data.size)
-                ?: throw IllegalStateException("Could not decode artwork bytes")
-        }
+    override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> = executor.submit<Bitmap> {
+        BitmapFactory.decodeByteArray(data, 0, data.size)
+            ?: throw IllegalStateException("Could not decode artwork bytes")
+    }
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
         cache[uri]?.let { return it }

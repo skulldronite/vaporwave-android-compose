@@ -1,6 +1,5 @@
 package com.vui.vaporwave.data
 
-import com.vui.vaporwave.model.CustomThemeSettings
 import android.content.ContentUris
 import android.content.Context
 import android.media.MediaMetadataRetriever
@@ -17,22 +16,23 @@ import com.vui.vaporwave.data.tagging.AudioTagWriter
 import com.vui.vaporwave.data.tagging.MetadataFields
 import com.vui.vaporwave.data.tagging.TagSaveResult
 import com.vui.vaporwave.model.AudioTrack
+import com.vui.vaporwave.model.CustomThemeSettings
 import com.vui.vaporwave.model.ExtendedTrackMetadata
 import com.vui.vaporwave.model.LyricLine
 import com.vui.vaporwave.model.LyricsResult
 import com.vui.vaporwave.model.PlayStat
 import com.vui.vaporwave.model.Playlist
 import com.vui.vaporwave.model.RecentAudioEntry
-import com.vui.vaporwave.model.parseGenres
 import com.vui.vaporwave.model.ThemeMode
+import com.vui.vaporwave.model.parseGenres
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.resume
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlin.coroutines.resume
 
 /**
  * MusicRepository manages audio track discovery from MediaStore
@@ -177,7 +177,9 @@ class MusicRepository(private val context: Context) {
             context.contentResolver.query(
                 MediaStore.Audio.Genres.EXTERNAL_CONTENT_URI,
                 arrayOf(MediaStore.Audio.Genres._ID, MediaStore.Audio.Genres.NAME),
-                null, null, null
+                null,
+                null,
+                null
             )?.use { genres ->
                 while (genres.moveToNext()) {
                     val genreId = genres.getLong(0)
@@ -185,7 +187,9 @@ class MusicRepository(private val context: Context) {
                     context.contentResolver.query(
                         MediaStore.Audio.Genres.Members.getContentUri("external", genreId),
                         arrayOf(MediaStore.Audio.Genres.Members.AUDIO_ID),
-                        null, null, null
+                        null,
+                        null,
+                        null
                     )?.use { members ->
                         while (members.moveToNext()) {
                             val trackId = members.getLong(0)
@@ -278,15 +282,13 @@ class MusicRepository(private val context: Context) {
      * the track's own stable id, so re-opening the same file overwrites rather than accumulates a
      * duplicate on disk.
      */
-    private fun cacheEmbeddedArtwork(trackId: Long, bytes: ByteArray): Uri? {
-        return try {
-            val dir = File(context.cacheDir, "external_artwork").apply { mkdirs() }
-            val file = File(dir, "$trackId.jpg")
-            file.outputStream().use { it.write(bytes) }
-            Uri.fromFile(file)
-        } catch (e: Exception) {
-            null
-        }
+    private fun cacheEmbeddedArtwork(trackId: Long, bytes: ByteArray): Uri? = try {
+        val dir = File(context.cacheDir, "external_artwork").apply { mkdirs() }
+        val file = File(dir, "$trackId.jpg")
+        file.outputStream().use { it.write(bytes) }
+        Uri.fromFile(file)
+    } catch (e: Exception) {
+        null
     }
 
     /**
@@ -801,8 +803,7 @@ class MusicRepository(private val context: Context) {
         }.apply()
     }
 
-    fun loadRecentColors(): List<Int> =
-        prefs.getString(KEY_RECENT_COLORS, "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }
+    fun loadRecentColors(): List<Int> = prefs.getString(KEY_RECENT_COLORS, "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }
 
     fun saveRecentColors(colors: List<Int>) {
         prefs.edit().putString(KEY_RECENT_COLORS, colors.joinToString(",")).apply()
@@ -975,8 +976,7 @@ class MusicRepository(private val context: Context) {
         prefs.edit().putFloat(KEY_PLAYBACK_SPEED, speed).putFloat(KEY_PLAYBACK_PITCH, pitch).apply()
     }
 
-    fun loadPlaybackSpeedPitch(): Pair<Float, Float> =
-        prefs.getFloat(KEY_PLAYBACK_SPEED, 1f) to prefs.getFloat(KEY_PLAYBACK_PITCH, 1f)
+    fun loadPlaybackSpeedPitch(): Pair<Float, Float> = prefs.getFloat(KEY_PLAYBACK_SPEED, 1f) to prefs.getFloat(KEY_PLAYBACK_PITCH, 1f)
 
     fun saveShuffleEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_SHUFFLE_ENABLED, enabled).apply()

@@ -1,23 +1,13 @@
 package com.vui.vaporwave.ui.screens
 
-import com.vui.vaporwave.ui.components.AddToChoiceDialog
-import androidx.compose.ui.platform.LocalContext
-import android.widget.Toast
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
-import androidx.compose.ui.platform.PlatformTextInputMethodRequest
-import androidx.compose.ui.platform.InterceptPlatformTextInput
-import androidx.compose.ui.platform.PlatformTextInputInterceptor
+import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,19 +15,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -74,27 +64,37 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vui.vaporwave.model.AudioTrack
+import com.vui.vaporwave.ui.components.AddToChoiceDialog
 import com.vui.vaporwave.ui.components.MiniPlayer
-import com.vui.vaporwave.ui.rememberIsLandscape
 import com.vui.vaporwave.ui.components.TrackItem
+import com.vui.vaporwave.ui.rememberIsLandscape
 import kotlinx.coroutines.delay
 
 /**
@@ -223,238 +223,241 @@ fun SearchScreen(
         // mini player underneath it, so without one drawn in here too, playing a track while
         // the search card is open leaves no visible player at all until it's closed.
         Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                // Landscape punch-hole/notch sits on a side edge -- keep the whole card clear of it.
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                // Full-screen overlay, so it never gets Scaffold's own bottom-bar inset handling
-                // -- without this, the last search result can end up behind a legacy 3-button
-                // nav bar (e.g. the Galaxy S9), which is tall and opaque unlike gesture nav's
-                // thin inset. Only needed when there's no MiniPlayer below to provide that
-                // clearance itself: MiniPlayer already applies its own navigationBarsPadding
-                // internally, which miniPlayerHeight's measurement (see below) already includes --
-                // applying it again here on top of that double-counted the inset, reserving a
-                // visibly-too-thick opaque gap above the mini player once the IME padding below
-                // stopped covering up the extra amount.
-                .then(if (currentTrack == null) Modifier.navigationBarsPadding() else Modifier)
-                .imePadding()
-        ) {
-            Row(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    // Landscape punch-hole/notch sits on a side edge -- keep the whole card clear of it.
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    // Full-screen overlay, so it never gets Scaffold's own bottom-bar inset handling
+                    // -- without this, the last search result can end up behind a legacy 3-button
+                    // nav bar (e.g. the Galaxy S9), which is tall and opaque unlike gesture nav's
+                    // thin inset. Only needed when there's no MiniPlayer below to provide that
+                    // clearance itself: MiniPlayer already applies its own navigationBarsPadding
+                    // internally, which miniPlayerHeight's measurement (see below) already includes --
+                    // applying it again here on top of that double-counted the inset, reserving a
+                    // visibly-too-thick opaque gap above the mini player once the IME padding below
+                    // stopped covering up the extra amount.
+                    .then(if (currentTrack == null) Modifier.navigationBarsPadding() else Modifier)
+                    .imePadding()
             ) {
-                IconButton(onClick = { keyboardController?.hide(); onBack() }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Close search",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                // Landscape keyboards default to a fullscreen "extract" mode that covers the whole
-                // window, mini player included -- ask for the normal docked one instead.
-                InterceptPlatformTextInput(interceptor = NoExtractUiInterceptor) {
-                    TextField(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        placeholder = { Text(placeholderJoke) },
-                        singleLine = true,
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        ),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(
-                            onSearch = { keyboardController?.hide() }
-                        ),
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
-                                IconButton(onClick = { onQueryChange("") }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear query")
-                                }
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(focusRequester)
-                    )
-                }
-            }
-
-            when {
-                query.isBlank() && searchHistory.isNotEmpty() -> RecentSearches(
-                    history = searchHistory,
-                    onEntryClick = onHistoryEntryClick,
-                    onRemoveEntry = onRemoveHistoryEntry,
-                    onClearAll = onClearHistory,
-                    bottomContentPadding = miniPlayerHeight
-                )
-
-                query.isBlank() -> SearchPrompt("Search your library by song, artist, album or format")
-
-                results.isEmpty() -> SearchPrompt("No tracks match \"$query\"")
-
-                else -> {
-                    val listState = rememberLazyListState()
-                    // Hides on scroll down, returns on any scroll up (and whenever the list is
-                    // back at its very top). The toolbar floats over the list rather than sitting
-                    // above it in the Column, with the list's top padding reserving its height --
-                    // so hiding/showing it animates only a translation/alpha and never changes
-                    // the list's own size mid-scroll (which would re-measure it every frame).
-                    var isToolbarVisible by remember { mutableStateOf(true) }
-                    var toolbarHeightPx by remember { mutableStateOf(0) }
-                    val toolbarHideFraction by animateFloatAsState(
-                        targetValue = if (isToolbarVisible) 0f else 1f,
-                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                        label = "search_toolbar_hide"
-                    )
-                    val toolbarScrollConnection = remember {
-                        object : NestedScrollConnection {
-                            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                                // Only starts hiding once scrolled past the toolbar's own height, so
-                                // it stays put while the user is still near the top of the results.
-                                val scrolledPastToolbar = listState.firstVisibleItemIndex > 0 ||
-                                    listState.firstVisibleItemScrollOffset > toolbarHeightPx
-                                if (available.y < -3f && scrolledPastToolbar) {
-                                    isToolbarVisible = false
-                                } else if (available.y > 3f) {
-                                    isToolbarVisible = true
-                                }
-                                return Offset.Zero
-                            }
-                        }
-                    }
-                    LaunchedEffect(listState) {
-                        snapshotFlow { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
-                            .collect { atTop -> if (atTop) isToolbarVisible = true }
-                    }
-                    val toolbarHeightDp = with(miniPlayerDensity) { toolbarHeightPx.toDp() }
-
-                    // clipToBounds: the toolbar slides up *out of* this box and is cut off at its top
-                    // edge, instead of drawing over the search field above it while it leaves.
-                    Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
-                    LazyColumn(
-                        state = listState,
-                        // A real (layout-shrinking) padding, not just contentPadding -- see the
-                        // miniPlayerHeight comment above for why this needs to be measured, and
-                        // the matching comment in LibraryScreen's DetailTrackList for why
-                        // contentPadding alone isn't enough to keep rows from showing through
-                        // the mini player's transparent margins.
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .nestedScroll(toolbarScrollConnection)
-                            // With the player hidden behind the landscape keyboard there's nothing
-                            // to clear below the list while it's up.
-                            .padding(bottom = if (isLandscape && isImeOpen) 0.dp else miniPlayerHeight),
-                        contentPadding = PaddingValues(bottom = 16.dp, top = toolbarHeightDp + 4.dp, start = 8.dp, end = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        itemsIndexed(items = sortedResults, key = { _, track -> track.id }) { index, track ->
-                            // Rows genuinely new to the composition (a track that wasn't already
-                            // showing, and hasn't already played its entrance elsewhere in this
-                            // search session) animate in; rows that were already visible, or are
-                            // scrolling back into view after having played once already, appear
-                            // immediately at full opacity instead of replaying. Staggered by list
-                            // position for a ripple-down-the-list reveal instead of every row
-                            // popping in at once -- capped low and quick so scrolling to reveal
-                            // further rows doesn't feel like it's lagging behind the scroll.
-                            val alreadyAnimated = remember(track.id) { track.id in animatedTrackIds }
-                            val appear = remember { Animatable(if (alreadyAnimated) 1f else 0f) }
-                            LaunchedEffect(Unit) {
-                                if (!alreadyAnimated) {
-                                    // Marked immediately, not after the animation completes --
-                                    // scrolling this row out of view mid-animation cancels this
-                                    // effect before it would otherwise get marked, which would
-                                    // make it replay from scratch instead of just appearing.
-                                    animatedTrackIds += track.id
-                                    delay(minOf(index, 4) * 6L)
-                                    appear.animateTo(1f, tween(120, easing = FastOutSlowInEasing))
-                                }
-                            }
-                            TrackItem(
-                                track = track,
-                                isPlayingThisTrack = currentTrack?.id == track.id,
-                                isHighlighted = track.id == closestMatchId && track.id != dismissedHighlightId,
-                                onAdd = {
-                                    keyboardController?.hide()
-                                    addTarget = track
-                                },
-                                onClick = {
-                                    keyboardController?.hide()
-                                    dismissedHighlightId = closestMatchId
-                                    onTrackClick(track)
-                                },
-                                modifier = Modifier
-                                    .animateItem()
-                                    .graphicsLayer {
-                                        alpha = appear.value
-                                        val fromScale = 0.92f
-                                        scaleX = fromScale + (1f - fromScale) * appear.value
-                                        scaleY = fromScale + (1f - fromScale) * appear.value
-                                        translationY = (1f - appear.value) * 18.dp.toPx()
-                                    }
-                            )
-                        }
-                    }
-                    if (toolbarHideFraction < 1f) {
-                        SearchToolbar(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .onSizeChanged { toolbarHeightPx = it.height }
-                                .graphicsLayer {
-                                    translationY = -toolbarHeightPx * toolbarHideFraction
-                                }
-                                .background(MaterialTheme.colorScheme.background),
-                            sortOption = sortOption,
-                            onSortOptionSelected = { sortOption = it },
-                            sortDirection = sortDirection,
-                            onSortDirectionSelected = { sortDirection = it },
-                            onShuffleClick = {
-                                keyboardController?.hide()
-                                onShufflePlay(sortedResults)
-                            }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = {
+                        keyboardController?.hide()
+                        onBack()
+                    }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Close search",
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
+
+                    // Landscape keyboards default to a fullscreen "extract" mode that covers the whole
+                    // window, mini player included -- ask for the normal docked one instead.
+                    InterceptPlatformTextInput(interceptor = NoExtractUiInterceptor) {
+                        TextField(
+                            value = query,
+                            onValueChange = onQueryChange,
+                            placeholder = { Text(placeholderJoke) },
+                            singleLine = true,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            ),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(
+                                onSearch = { keyboardController?.hide() }
+                            ),
+                            trailingIcon = {
+                                if (query.isNotEmpty()) {
+                                    IconButton(onClick = { onQueryChange("") }) {
+                                        Icon(Icons.Default.Close, contentDescription = "Clear query")
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusRequester(focusRequester)
+                        )
+                    }
+                }
+
+                when {
+                    query.isBlank() && searchHistory.isNotEmpty() -> RecentSearches(
+                        history = searchHistory,
+                        onEntryClick = onHistoryEntryClick,
+                        onRemoveEntry = onRemoveHistoryEntry,
+                        onClearAll = onClearHistory,
+                        bottomContentPadding = miniPlayerHeight
+                    )
+
+                    query.isBlank() -> SearchPrompt("Search your library by song, artist, album or format")
+
+                    results.isEmpty() -> SearchPrompt("No tracks match \"$query\"")
+
+                    else -> {
+                        val listState = rememberLazyListState()
+                        // Hides on scroll down, returns on any scroll up (and whenever the list is
+                        // back at its very top). The toolbar floats over the list rather than sitting
+                        // above it in the Column, with the list's top padding reserving its height --
+                        // so hiding/showing it animates only a translation/alpha and never changes
+                        // the list's own size mid-scroll (which would re-measure it every frame).
+                        var isToolbarVisible by remember { mutableStateOf(true) }
+                        var toolbarHeightPx by remember { mutableStateOf(0) }
+                        val toolbarHideFraction by animateFloatAsState(
+                            targetValue = if (isToolbarVisible) 0f else 1f,
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                            label = "search_toolbar_hide"
+                        )
+                        val toolbarScrollConnection = remember {
+                            object : NestedScrollConnection {
+                                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                                    // Only starts hiding once scrolled past the toolbar's own height, so
+                                    // it stays put while the user is still near the top of the results.
+                                    val scrolledPastToolbar = listState.firstVisibleItemIndex > 0 ||
+                                        listState.firstVisibleItemScrollOffset > toolbarHeightPx
+                                    if (available.y < -3f && scrolledPastToolbar) {
+                                        isToolbarVisible = false
+                                    } else if (available.y > 3f) {
+                                        isToolbarVisible = true
+                                    }
+                                    return Offset.Zero
+                                }
+                            }
+                        }
+                        LaunchedEffect(listState) {
+                            snapshotFlow { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
+                                .collect { atTop -> if (atTop) isToolbarVisible = true }
+                        }
+                        val toolbarHeightDp = with(miniPlayerDensity) { toolbarHeightPx.toDp() }
+
+                        // clipToBounds: the toolbar slides up *out of* this box and is cut off at its top
+                        // edge, instead of drawing over the search field above it while it leaves.
+                        Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+                            LazyColumn(
+                                state = listState,
+                                // A real (layout-shrinking) padding, not just contentPadding -- see the
+                                // miniPlayerHeight comment above for why this needs to be measured, and
+                                // the matching comment in LibraryScreen's DetailTrackList for why
+                                // contentPadding alone isn't enough to keep rows from showing through
+                                // the mini player's transparent margins.
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(toolbarScrollConnection)
+                                    // With the player hidden behind the landscape keyboard there's nothing
+                                    // to clear below the list while it's up.
+                                    .padding(bottom = if (isLandscape && isImeOpen) 0.dp else miniPlayerHeight),
+                                contentPadding = PaddingValues(bottom = 16.dp, top = toolbarHeightDp + 4.dp, start = 8.dp, end = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                itemsIndexed(items = sortedResults, key = { _, track -> track.id }) { index, track ->
+                                    // Rows genuinely new to the composition (a track that wasn't already
+                                    // showing, and hasn't already played its entrance elsewhere in this
+                                    // search session) animate in; rows that were already visible, or are
+                                    // scrolling back into view after having played once already, appear
+                                    // immediately at full opacity instead of replaying. Staggered by list
+                                    // position for a ripple-down-the-list reveal instead of every row
+                                    // popping in at once -- capped low and quick so scrolling to reveal
+                                    // further rows doesn't feel like it's lagging behind the scroll.
+                                    val alreadyAnimated = remember(track.id) { track.id in animatedTrackIds }
+                                    val appear = remember { Animatable(if (alreadyAnimated) 1f else 0f) }
+                                    LaunchedEffect(Unit) {
+                                        if (!alreadyAnimated) {
+                                            // Marked immediately, not after the animation completes --
+                                            // scrolling this row out of view mid-animation cancels this
+                                            // effect before it would otherwise get marked, which would
+                                            // make it replay from scratch instead of just appearing.
+                                            animatedTrackIds += track.id
+                                            delay(minOf(index, 4) * 6L)
+                                            appear.animateTo(1f, tween(120, easing = FastOutSlowInEasing))
+                                        }
+                                    }
+                                    TrackItem(
+                                        track = track,
+                                        isPlayingThisTrack = currentTrack?.id == track.id,
+                                        isHighlighted = track.id == closestMatchId && track.id != dismissedHighlightId,
+                                        onAdd = {
+                                            keyboardController?.hide()
+                                            addTarget = track
+                                        },
+                                        onClick = {
+                                            keyboardController?.hide()
+                                            dismissedHighlightId = closestMatchId
+                                            onTrackClick(track)
+                                        },
+                                        modifier = Modifier
+                                            .animateItem()
+                                            .graphicsLayer {
+                                                alpha = appear.value
+                                                val fromScale = 0.92f
+                                                scaleX = fromScale + (1f - fromScale) * appear.value
+                                                scaleY = fromScale + (1f - fromScale) * appear.value
+                                                translationY = (1f - appear.value) * 18.dp.toPx()
+                                            }
+                                    )
+                                }
+                            }
+                            if (toolbarHideFraction < 1f) {
+                                SearchToolbar(
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .onSizeChanged { toolbarHeightPx = it.height }
+                                        .graphicsLayer {
+                                            translationY = -toolbarHeightPx * toolbarHideFraction
+                                        }
+                                        .background(MaterialTheme.colorScheme.background),
+                                    sortOption = sortOption,
+                                    onSortOptionSelected = { sortOption = it },
+                                    sortDirection = sortDirection,
+                                    onSortDirectionSelected = { sortDirection = it },
+                                    onShuffleClick = {
+                                        keyboardController?.hide()
+                                        onShufflePlay(sortedResults)
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        if (currentTrack != null) {
-            MiniPlayer(
-                track = currentTrack,
-                isPlaying = isPlaying,
-                progress = progress,
-                onPlayPauseClick = onPlayPauseClick,
-                onSkipNextClick = onSkipNextClick,
-                onSkipPreviousClick = onSkipPreviousClick,
-                onExpandClick = onExpandNowPlaying,
-                onDragDelta = onNowPlayingDragDelta,
-                onDragStopped = onNowPlayingDragStopped,
-                // imePadding() here (not just on the Column above) -- without it, this sits
-                // outside the Column's own imePadding scope, so opening the keyboard shifted the
-                // list's content up (reserving a gap at its bottom for this) while this bar itself
-                // stayed pinned at the screen's true bottom, hidden behind the keyboard. That left
-                // the reserved gap sitting empty/unoccupied directly above the keyboard, showing
-                // as a plain solid-colour (background) bar where the mini player should have been.
-                // Landscape: the keyboard takes most of the screen, so the player stays put behind
-                // it instead of riding up on top of the little room that's left for results.
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    // Keeps the player clear of a landscape punch-hole/notch, like the rest of the card.
-                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                    .then(if (isLandscape) Modifier else Modifier.imePadding())
-                    .onSizeChanged { size ->
-                        miniPlayerHeight = with(miniPlayerDensity) { size.height.toDp() }
-                    }
-            )
-        }
+            if (currentTrack != null) {
+                MiniPlayer(
+                    track = currentTrack,
+                    isPlaying = isPlaying,
+                    progress = progress,
+                    onPlayPauseClick = onPlayPauseClick,
+                    onSkipNextClick = onSkipNextClick,
+                    onSkipPreviousClick = onSkipPreviousClick,
+                    onExpandClick = onExpandNowPlaying,
+                    onDragDelta = onNowPlayingDragDelta,
+                    onDragStopped = onNowPlayingDragStopped,
+                    // imePadding() here (not just on the Column above) -- without it, this sits
+                    // outside the Column's own imePadding scope, so opening the keyboard shifted the
+                    // list's content up (reserving a gap at its bottom for this) while this bar itself
+                    // stayed pinned at the screen's true bottom, hidden behind the keyboard. That left
+                    // the reserved gap sitting empty/unoccupied directly above the keyboard, showing
+                    // as a plain solid-colour (background) bar where the mini player should have been.
+                    // Landscape: the keyboard takes most of the screen, so the player stays put behind
+                    // it instead of riding up on top of the little room that's left for results.
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        // Keeps the player clear of a landscape punch-hole/notch, like the rest of the card.
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                        .then(if (isLandscape) Modifier else Modifier.imePadding())
+                        .onSizeChanged { size ->
+                            miniPlayerHeight = with(miniPlayerDensity) { size.height.toDp() }
+                        }
+                )
+            }
         }
     }
 }
@@ -464,9 +467,9 @@ fun SearchScreen(
 private val NoExtractUiInterceptor = PlatformTextInputInterceptor { request, nextHandler ->
     nextHandler.startInputMethod(
         object : PlatformTextInputMethodRequest by request {
-            override fun createInputConnection(outAttrs: EditorInfo): InputConnection {
-                val connection = request.createInputConnection(outAttrs)
-                outAttrs.imeOptions = outAttrs.imeOptions or
+            override fun createInputConnection(outAttributes: EditorInfo): InputConnection {
+                val connection = request.createInputConnection(outAttributes)
+                outAttributes.imeOptions = outAttributes.imeOptions or
                     EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
                 return connection
             }

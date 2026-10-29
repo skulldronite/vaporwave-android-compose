@@ -14,9 +14,10 @@ import java.io.ByteArrayOutputStream
 object WavTagWriter {
 
     fun rewrite(original: ByteArray, fields: MetadataFields): ByteArray {
-        require(original.size >= 12 &&
-            String(original, 0, 4, Charsets.US_ASCII) == "RIFF" &&
-            String(original, 8, 4, Charsets.US_ASCII) == "WAVE"
+        require(
+            original.size >= 12 &&
+                String(original, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+                String(original, 8, 4, Charsets.US_ASCII) == "WAVE"
         ) { "Not a WAV file" }
 
         val keptChunks = mutableListOf<ByteArray>() // each: id(4) + size(4 LE) + data + pad
@@ -75,11 +76,10 @@ object WavTagWriter {
         return out.toByteArray()
     }
 
-    private fun readLe32(bytes: ByteArray, offset: Int): Int =
-        (bytes[offset].toInt() and 0xFF) or
-            ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
-            ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
-            ((bytes[offset + 3].toInt() and 0xFF) shl 24)
+    private fun readLe32(bytes: ByteArray, offset: Int): Int = (bytes[offset].toInt() and 0xFF) or
+        ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+        ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
+        ((bytes[offset + 3].toInt() and 0xFF) shl 24)
 
     private fun writeLe32(out: ByteArrayOutputStream, n: Int) {
         out.write(n and 0xFF)

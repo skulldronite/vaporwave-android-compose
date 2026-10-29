@@ -26,9 +26,12 @@ object Mp3TagWriter {
 
         val frameBytes = frames.toByteArray()
         val header = byteArrayOf(
-            'I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(),
-            0x03, 0x00, // version 2.3.0
-            0x00// flags
+            'I'.code.toByte(),
+            'D'.code.toByte(),
+            '3'.code.toByte(),
+            0x03,
+            0x00, // version 2.3.0
+            0x00 // flags
         ) + synchsafe(frameBytes.size)
 
         val result = ByteArrayOutputStream(header.size + frameBytes.size + (original.size - audioStart))
@@ -89,10 +92,8 @@ object Mp3TagWriter {
         (size and 0x7F).toByte()
     )
 
-    private fun unsynchsafe(bytes: ByteArray, offset: Int): Int {
-        return ((bytes[offset].toInt() and 0x7F) shl 21) or
-            ((bytes[offset + 1].toInt() and 0x7F) shl 14) or
-            ((bytes[offset + 2].toInt() and 0x7F) shl 7) or
-            (bytes[offset + 3].toInt() and 0x7F)
-    }
+    private fun unsynchsafe(bytes: ByteArray, offset: Int): Int = ((bytes[offset].toInt() and 0x7F) shl 21) or
+        ((bytes[offset + 1].toInt() and 0x7F) shl 14) or
+        ((bytes[offset + 2].toInt() and 0x7F) shl 7) or
+        (bytes[offset + 3].toInt() and 0x7F)
 }

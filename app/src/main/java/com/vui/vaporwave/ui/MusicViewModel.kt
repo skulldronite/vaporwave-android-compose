@@ -1,9 +1,5 @@
 package com.vui.vaporwave.ui
 
-import com.vui.vaporwave.model.CustomThemeSettings
-import kotlinx.coroutines.withTimeoutOrNull
-import androidx.media3.common.C
-import com.vui.vaporwave.model.QueueEntry
 import android.app.Application
 import android.content.ComponentName
 import android.net.Uri
@@ -14,6 +10,7 @@ import android.widget.Toast
 import androidx.activity.result.IntentSenderRequest
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
@@ -21,6 +18,9 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
+import com.vui.vaporwave.VaporwaveApplication
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.data.TrackDeleteResult
 import com.vui.vaporwave.data.tagging.MetadataFields
@@ -28,20 +28,20 @@ import com.vui.vaporwave.data.tagging.TagSaveResult
 import com.vui.vaporwave.model.AlbumSummary
 import com.vui.vaporwave.model.ArtistSummary
 import com.vui.vaporwave.model.AudioTrack
-import com.vui.vaporwave.model.buildGenreSummaries
-import com.vui.vaporwave.model.GenreSummary
+import com.vui.vaporwave.model.CustomThemeSettings
 import com.vui.vaporwave.model.ExtendedTrackMetadata
+import com.vui.vaporwave.model.GenreSummary
+import com.vui.vaporwave.model.LyricsResult
 import com.vui.vaporwave.model.PlayStat
 import com.vui.vaporwave.model.Playlist
-import com.vui.vaporwave.model.LyricsResult
+import com.vui.vaporwave.model.QueueEntry
 import com.vui.vaporwave.model.RecentAudioEntry
 import com.vui.vaporwave.model.ThemeMode
-import com.vui.vaporwave.VaporwaveApplication
+import com.vui.vaporwave.model.buildGenreSummaries
 import com.vui.vaporwave.service.VaporwavePlaybackService
-import com.google.common.util.concurrent.ListenableFuture
-import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 enum class AppDestination {
@@ -98,6 +99,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     // Non-blank queries are debounced (so rapid typing doesn't trigger a full-library scan per
     // keystroke) but the blank case emits immediately, so clearing the search and the initial
     // library load are never held up by the 250ms delay.
+    @OptIn(ExperimentalCoroutinesApi::class)
     private val debouncedSearchQuery = _searchQuery.transformLatest { query ->
         if (query.isNotEmpty()) {
             delay(250)
@@ -111,9 +113,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             tracks.filter {
                 it.title.contains(query, ignoreCase = true) ||
-                it.artist.contains(query, ignoreCase = true) ||
-                it.album.contains(query, ignoreCase = true) ||
-                it.formatBadge.contains(query, ignoreCase = true)
+                    it.artist.contains(query, ignoreCase = true) ||
+                    it.album.contains(query, ignoreCase = true) ||
+                    it.formatBadge.contains(query, ignoreCase = true)
             }
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
@@ -261,7 +263,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
 
     // Files opened via the Files page's SAF picker (or an incoming "Open with" intent) --
-    // separate from _playStats/recentlyPlayedTracks above, which only cover the scanned
+    // separate from playStats/recentlyPlayedTracks above, which only cover the scanned
     // MediaStore library. Newest first, capped in recordRecentlyOpenedFile.
     private val _recentlyOpenedFiles = MutableStateFlow<List<RecentAudioEntry>>(emptyList())
     val recentlyOpenedFiles: StateFlow<List<RecentAudioEntry>> = _recentlyOpenedFiles.asStateFlow()
@@ -319,10 +321,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     // Not exposed publicly: the UI only ever consumes the mostPlayed/recentlyPlayed views below.
-    private val _playStats = MutableStateFlow<Map<Long, PlayStat>>(emptyMap())
+    private val playStats = MutableStateFlow<Map<Long, PlayStat>>(emptyMap())
 
     // Genres, each with the cover of its most played track (see buildGenreSummaries).
-    val genres: StateFlow<List<GenreSummary>> = combine(_allTracks, _playStats) { tracks, stats ->
+    val genres: StateFlow<List<GenreSummary>> = combine(_allTracks, playStats) { tracks, stats ->
         buildGenreSummaries(tracks, stats)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
@@ -339,7 +341,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     // redundancy matters most right at cold start, when it's competing with the initial
     // MediaStore scan and the album/artist grouping passes for the same thread pool.
     private val playHistoryLists: StateFlow<Pair<List<AudioTrack>, List<AudioTrack>>> =
-        combine(_allTracks, _playStats) { tracks, stats ->
+        combine(_allTracks, playStats) { tracks, stats ->
             // Ranked by total estimated playtime (play count x duration) rather than raw play
             // count, so a handful of plays of a long track can outrank many plays of a short one.
             // Capped at the 125 highest-ranked tracks either way.
@@ -363,6 +365,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private var progressJob: Job? = null
+
     // Guards recordPlay: a play only counts once a track has been the active media item for at
     // least PLAY_CREDIT_DELAY_MS, so skipping through tracks quickly doesn't inflate Most Played.
     // Cancelled and restarted on every transition; a track that's skipped away from before the
@@ -420,7 +423,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _favouriteTrackIds.value = repository.loadFavouriteIds()
             _playlists.value = repository.loadPlaylists()
-            _playStats.value = repository.loadPlayStats()
+            playStats.value = repository.loadPlayStats()
             _showSwipeHint.value = !repository.hasSeenSwipeHint()
             _recentlyOpenedFiles.value = repository.loadRecentlyOpenedFiles()
             _searchHistory.value = repository.loadSearchHistory()
@@ -451,7 +454,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun restoreLastPlayedTrackIfNeeded() {
         if (_currentTrack.value != null) return
-        val lastPlayedId = _playStats.value.values.maxByOrNull { it.lastPlayedAt }?.trackId ?: return
+        val lastPlayedId = playStats.value.values.maxByOrNull { it.lastPlayedAt }?.trackId ?: return
         val track = trackById[lastPlayedId] ?: externalTrackById[lastPlayedId] ?: return
         _currentTrack.value = track
     }
@@ -704,13 +707,15 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun recordPlay(trackId: Long) {
-        val existing = _playStats.value[trackId]
-        val updated = _playStats.value + (trackId to PlayStat(
-            trackId = trackId,
-            playCount = (existing?.playCount ?: 0) + 1,
-            lastPlayedAt = System.currentTimeMillis()
-        ))
-        _playStats.value = updated
+        val existing = playStats.value[trackId]
+        val updated = playStats.value + (
+            trackId to PlayStat(
+                trackId = trackId,
+                playCount = (existing?.playCount ?: 0) + 1,
+                lastPlayedAt = System.currentTimeMillis()
+            )
+            )
+        playStats.value = updated
         viewModelScope.launch { repository.savePlayStats(updated) }
     }
 
@@ -983,7 +988,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Records (or re-bumps) a "Recently Opened Audio" entry for the Files page. Separate from
-     * _playStats: this fires whenever a file is *opened* via SAF/"Open with" (regardless of
+     * playStats: this fires whenever a file is *opened* via SAF/"Open with" (regardless of
      * whether MediaStore ever indexes it), not on every play of an already-library track.
      */
     private fun recordRecentlyOpenedFile(uri: Uri, title: String, artworkUri: Uri?, sizeBytes: Long) {
@@ -1225,8 +1230,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** On-demand fetch backing Track Details' Genre/Recording Date/Path -- see [MusicRepository.fetchExtendedMetadata]. */
-    suspend fun fetchExtendedMetadata(track: AudioTrack): ExtendedTrackMetadata =
-        repository.fetchExtendedMetadata(track)
+    suspend fun fetchExtendedMetadata(track: AudioTrack): ExtendedTrackMetadata = repository.fetchExtendedMetadata(track)
 
     fun openMetadataEditor(target: MetadataEditTarget) {
         _metadataEditTarget.value = target
@@ -1277,6 +1281,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 // of leaving them alone.
                 val perTrackFields = when (target) {
                     is MetadataEditTarget.Track -> fields
+
                     is MetadataEditTarget.Album -> fields.copy(
                         title = track.title,
                         trackNumber = track.trackNumber,
@@ -1286,8 +1291,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 var result = repository.saveTrackMetadata(track, perTrackFields)
                 if (result is TagSaveResult.NeedsPermission) {
                     val granted = awaitIntentSender(result.intentSender)
-                    result = if (granted) repository.saveTrackMetadata(track, perTrackFields)
-                    else TagSaveResult.Failure("${track.title}: permission denied")
+                    result = if (granted) {
+                        repository.saveTrackMetadata(track, perTrackFields)
+                    } else {
+                        TagSaveResult.Failure("${track.title}: permission denied")
+                    }
                 }
                 when (result) {
                     is TagSaveResult.Success -> successCount++
@@ -1312,11 +1320,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         writeRequestContinuation = null
     }
 
-    private suspend fun awaitIntentSender(intentSender: android.content.IntentSender): Boolean =
-        suspendCancellableCoroutine { continuation ->
-            writeRequestContinuation = continuation
-            _pendingWriteRequest.value = IntentSenderRequest.Builder(intentSender).build()
-        }
+    private suspend fun awaitIntentSender(intentSender: android.content.IntentSender): Boolean = suspendCancellableCoroutine { continuation ->
+        writeRequestContinuation = continuation
+        _pendingWriteRequest.value = IntentSenderRequest.Builder(intentSender).build()
+    }
 
     /**
      * Deletes [track]'s file, asking for write access first if it's needed -- see
@@ -1339,9 +1346,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     loadTracks(force = true)
                 }
+
                 is TrackDeleteResult.Failure -> {
                     Toast.makeText(getApplication(), result.message, Toast.LENGTH_SHORT).show()
                 }
+
                 is TrackDeleteResult.NeedsPermission -> Unit // unreachable: retried above
             }
         }

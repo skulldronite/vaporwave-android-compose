@@ -1,14 +1,5 @@
 ﻿package com.vui.vaporwave.ui.screens
 
-import androidx.compose.animation.core.animate
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.ui.draw.clipToBounds
-import kotlinx.coroutines.flow.first
-import androidx.compose.runtime.snapshotFlow
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -16,23 +7,24 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,25 +33,27 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Edit
@@ -89,17 +83,22 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -125,14 +124,15 @@ import com.vui.vaporwave.model.Playlist
 import com.vui.vaporwave.ui.LibraryTab
 import com.vui.vaporwave.ui.SpotlightCategory
 import com.vui.vaporwave.ui.components.ReachabilityPullBox
-import com.vui.vaporwave.ui.rememberIsLandscape
 import com.vui.vaporwave.ui.components.TrackItem
+import com.vui.vaporwave.ui.rememberIsLandscape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val ALPHABET_SCROLLBAR_WIDTH = 28.dp
 private val ALPHABET_LANDSCAPE_EDGE_GAP = 12.dp
@@ -140,8 +140,7 @@ private val ALPHABET_LANDSCAPE_EDGE_GAP = 12.dp
 // How much a list reserves at its end for the alphabet strip -- landscape's strip sits in from
 // the edge.
 @Composable
-private fun alphabetScrollbarReserve(): Dp =
-    if (rememberIsLandscape()) ALPHABET_SCROLLBAR_WIDTH + ALPHABET_LANDSCAPE_EDGE_GAP else ALPHABET_SCROLLBAR_WIDTH
+private fun alphabetScrollbarReserve(): Dp = if (rememberIsLandscape()) ALPHABET_SCROLLBAR_WIDTH + ALPHABET_LANDSCAPE_EDGE_GAP else ALPHABET_SCROLLBAR_WIDTH
 
 // Portrait leaves generous room under the last row; landscape can't spare that much of its short
 // viewport (Scaffold already keeps the list clear of the mini player).
@@ -152,6 +151,7 @@ private fun rememberListBottomPadding(): Dp = if (rememberIsLandscape()) 16.dp e
 // 26 of these, so only a spread of its letters is drawn instead of squishing them together.
 private val ALPHABET_MIN_LETTER_SLOT = 14.dp
 private val PRECISE_SCROLLBAR_WIDTH = 20.dp
+
 // Extra breathing room from the screen edge so the precise scrollbar's touch area doesn't
 // overlap the system's edge-swipe-back gesture zone on devices with fullscreen gesture nav.
 private val PRECISE_SCROLLBAR_EDGE_INSET = 10.dp
@@ -277,71 +277,76 @@ fun LibraryScreen(
                 isEnabled = !isLandscape,
                 modifier = Modifier.fillMaxSize()
             ) {
-            when (tabs[page]) {
-                LibraryTab.ALBUMS -> {
-                    AlbumsList(
-                        albums = albums,
-                        onAlbumClick = onOpenAlbum,
-                        onShuffleClick = { onShufflePlay(allTracks) }
-                    )
+                when (tabs[page]) {
+                    LibraryTab.ALBUMS -> {
+                        AlbumsList(
+                            albums = albums,
+                            onAlbumClick = onOpenAlbum,
+                            onShuffleClick = { onShufflePlay(allTracks) }
+                        )
+                    }
+
+                    LibraryTab.GENRES -> {
+                        GenresList(
+                            genres = genres,
+                            onGenreClick = onOpenGenre,
+                            onShuffleClick = { onShufflePlay(allTracks) }
+                        )
+                    }
+
+                    LibraryTab.FAVOURITES -> {
+                        val context = LocalContext.current
+                        SimpleTrackList(
+                            tracks = favouriteTracks,
+                            currentTrack = currentTrack,
+                            emptyIcon = Icons.Default.Favorite,
+                            emptyMessage = "No favourites yet.\nTap the heart on Now Playing to add one.",
+                            onTrackClick = { track -> onTrackClick(track, favouriteTracks) },
+                            onShufflePlay = onShufflePlay,
+                            onAddToQueue = onAddToQueue,
+                            onAddToPlaylist = onAddToPlaylist,
+                            onShare = { track -> shareTrack(context, track) },
+                            onOpenTrackDetails = onOpenTrackDetails
+                        )
+                    }
+
+                    LibraryTab.TRACKS -> {
+                        val context = LocalContext.current
+                        TracksList(
+                            tracks = tracks,
+                            currentTrack = currentTrack,
+                            searchQuery = searchQuery,
+                            onTrackClick = { track -> onTrackClick(track, tracks) },
+                            onOpenFileClick = onOpenFileClick,
+                            onShufflePlay = onShufflePlay,
+                            onAddToQueue = onAddToQueue,
+                            onAddToPlaylist = onAddToPlaylist,
+                            onShare = { track -> shareTrack(context, track) },
+                            onOpenTrackDetails = onOpenTrackDetails,
+                            listState = tracksListState
+                        )
+                    }
+
+                    LibraryTab.PLAYLISTS -> {
+                        PlaylistsList(
+                            playlists = playlists,
+                            allTracks = allTracks,
+                            onPlaylistClick = { onOpenPlaylist(it.id) },
+                            recentlyAddedTrack = recentlyAddedTracks.firstOrNull(),
+                            mostPlayedTrack = mostPlayedTracks.firstOrNull(),
+                            recentlyPlayedTrack = recentlyPlayedTracks.firstOrNull(),
+                            onCategoryClick = onOpenSpotlight
+                        )
+                    }
+
+                    LibraryTab.ARTISTS -> {
+                        ArtistsList(
+                            artists = artists,
+                            onArtistClick = onOpenArtist,
+                            onShuffleClick = { onShufflePlay(allTracks) }
+                        )
+                    }
                 }
-                LibraryTab.GENRES -> {
-                    GenresList(
-                        genres = genres,
-                        onGenreClick = onOpenGenre,
-                        onShuffleClick = { onShufflePlay(allTracks) }
-                    )
-                }
-                LibraryTab.FAVOURITES -> {
-                    val context = LocalContext.current
-                    SimpleTrackList(
-                        tracks = favouriteTracks,
-                        currentTrack = currentTrack,
-                        emptyIcon = Icons.Default.Favorite,
-                        emptyMessage = "No favourites yet.\nTap the heart on Now Playing to add one.",
-                        onTrackClick = { track -> onTrackClick(track, favouriteTracks) },
-                        onShufflePlay = onShufflePlay,
-                        onAddToQueue = onAddToQueue,
-                        onAddToPlaylist = onAddToPlaylist,
-                        onShare = { track -> shareTrack(context, track) },
-                        onOpenTrackDetails = onOpenTrackDetails
-                    )
-                }
-                LibraryTab.TRACKS -> {
-                    val context = LocalContext.current
-                    TracksList(
-                        tracks = tracks,
-                        currentTrack = currentTrack,
-                        searchQuery = searchQuery,
-                        onTrackClick = { track -> onTrackClick(track, tracks) },
-                        onOpenFileClick = onOpenFileClick,
-                        onShufflePlay = onShufflePlay,
-                        onAddToQueue = onAddToQueue,
-                        onAddToPlaylist = onAddToPlaylist,
-                        onShare = { track -> shareTrack(context, track) },
-                        onOpenTrackDetails = onOpenTrackDetails,
-                        listState = tracksListState
-                    )
-                }
-                LibraryTab.PLAYLISTS -> {
-                    PlaylistsList(
-                        playlists = playlists,
-                        allTracks = allTracks,
-                        onPlaylistClick = { onOpenPlaylist(it.id) },
-                        recentlyAddedTrack = recentlyAddedTracks.firstOrNull(),
-                        mostPlayedTrack = mostPlayedTracks.firstOrNull(),
-                        recentlyPlayedTrack = recentlyPlayedTracks.firstOrNull(),
-                        onCategoryClick = onOpenSpotlight
-                    )
-                }
-                LibraryTab.ARTISTS -> {
-                    ArtistsList(
-                        artists = artists,
-                        onArtistClick = onOpenArtist,
-                        onShuffleClick = { onShufflePlay(allTracks) }
-                    )
-                }
-            }
             }
         }
     }
@@ -485,20 +490,25 @@ private fun TracksList(
 // CASE_INSENSITIVE_ORDER rather than sortedBy { it.lowercase() }: the selector in sortedBy runs
 // on every comparison, so lowercasing there allocates O(n log n) throwaway strings for a sort
 // that is otherwise allocation-free.
-private fun sortTracks(tracks: List<AudioTrack>, sortOption: LibrarySortOption): List<AudioTrack> =
-    when (sortOption) {
-        LibrarySortOption.NAME -> tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-        LibrarySortOption.DATE_ADDED -> tracks.sortedByDescending { it.dateAddedMs }
-        LibrarySortOption.ARTIST -> tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.artist })
-        // Untagged tracks (trackNumber == 0) sort after every numbered one rather than jumping
-        // to the front.
-        LibrarySortOption.TRACK_NUMBER -> tracks.sortedBy { if (it.trackNumber == 0) Int.MAX_VALUE else it.trackNumber }
-        LibrarySortOption.SHORTEST -> tracks.sortedBy { it.durationMs }
-        LibrarySortOption.LONGEST -> tracks.sortedByDescending { it.durationMs }
-        // Album/artist-only options; a bare track list has no "track count" of its own.
-        LibrarySortOption.MOST_TRACKS, LibrarySortOption.LEAST_TRACKS ->
-            tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-    }
+private fun sortTracks(tracks: List<AudioTrack>, sortOption: LibrarySortOption): List<AudioTrack> = when (sortOption) {
+    LibrarySortOption.NAME -> tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+
+    LibrarySortOption.DATE_ADDED -> tracks.sortedByDescending { it.dateAddedMs }
+
+    LibrarySortOption.ARTIST -> tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.artist })
+
+    // Untagged tracks (trackNumber == 0) sort after every numbered one rather than jumping
+    // to the front.
+    LibrarySortOption.TRACK_NUMBER -> tracks.sortedBy { if (it.trackNumber == 0) Int.MAX_VALUE else it.trackNumber }
+
+    LibrarySortOption.SHORTEST -> tracks.sortedBy { it.durationMs }
+
+    LibrarySortOption.LONGEST -> tracks.sortedByDescending { it.durationMs }
+
+    // Album/artist-only options; a bare track list has no "track count" of its own.
+    LibrarySortOption.MOST_TRACKS, LibrarySortOption.LEAST_TRACKS ->
+        tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+}
 
 /**
  * The number to show on each track's left edge in [DiscTrackRow]'s disc-grouped layouts (album
@@ -523,36 +533,31 @@ internal fun stableTrackNumbers(tracks: List<AudioTrack>): Map<Long, Int> {
     return numbers
 }
 
-private fun sortAlbums(albums: List<AlbumSummary>, sortOption: LibrarySortOption): List<AlbumSummary> =
-    when (sortOption) {
-        LibrarySortOption.MOST_TRACKS -> albums.sortedByDescending { it.trackCount }
-        LibrarySortOption.LEAST_TRACKS -> albums.sortedBy { it.trackCount }
-        else -> albums.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-    }
+private fun sortAlbums(albums: List<AlbumSummary>, sortOption: LibrarySortOption): List<AlbumSummary> = when (sortOption) {
+    LibrarySortOption.MOST_TRACKS -> albums.sortedByDescending { it.trackCount }
+    LibrarySortOption.LEAST_TRACKS -> albums.sortedBy { it.trackCount }
+    else -> albums.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+}
 
-private fun sortGenres(genres: List<GenreSummary>, sortOption: LibrarySortOption): List<GenreSummary> =
-    when (sortOption) {
-        LibrarySortOption.MOST_TRACKS -> genres.sortedByDescending { it.trackCount }
-        LibrarySortOption.LEAST_TRACKS -> genres.sortedBy { it.trackCount }
-        else -> genres.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-    }
+private fun sortGenres(genres: List<GenreSummary>, sortOption: LibrarySortOption): List<GenreSummary> = when (sortOption) {
+    LibrarySortOption.MOST_TRACKS -> genres.sortedByDescending { it.trackCount }
+    LibrarySortOption.LEAST_TRACKS -> genres.sortedBy { it.trackCount }
+    else -> genres.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+}
 
-private fun sortArtists(artists: List<ArtistSummary>, sortOption: LibrarySortOption): List<ArtistSummary> =
-    when (sortOption) {
-        LibrarySortOption.MOST_TRACKS -> artists.sortedByDescending { it.trackCount }
-        LibrarySortOption.LEAST_TRACKS -> artists.sortedBy { it.trackCount }
-        else -> artists.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-    }
+private fun sortArtists(artists: List<ArtistSummary>, sortOption: LibrarySortOption): List<ArtistSummary> = when (sortOption) {
+    LibrarySortOption.MOST_TRACKS -> artists.sortedByDescending { it.trackCount }
+    LibrarySortOption.LEAST_TRACKS -> artists.sortedBy { it.trackCount }
+    else -> artists.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+}
 
 /** How many different letters (A-Z, with everything else as one '#') the labels start with. */
-private fun distinctStartLetters(labels: List<String>): Int =
-    labels.map { label ->
-        val first = label.firstOrNull()?.uppercaseChar()
-        if (first != null && first in 'A'..'Z') first else '#'
-    }.distinct().size
+private fun distinctStartLetters(labels: List<String>): Int = labels.map { label ->
+    val first = label.firstOrNull()?.uppercaseChar()
+    if (first != null && first in 'A'..'Z') first else '#'
+}.distinct().size
 
-private fun trackLabelsFor(tracks: List<AudioTrack>, sortOption: LibrarySortOption): List<String> =
-    if (sortOption == LibrarySortOption.ARTIST) tracks.map { it.artist } else tracks.map { it.title }
+private fun trackLabelsFor(tracks: List<AudioTrack>, sortOption: LibrarySortOption): List<String> = if (sortOption == LibrarySortOption.ARTIST) tracks.map { it.artist } else tracks.map { it.title }
 
 /**
  * Shared alphabet-scrollbar jump behaviour for a track list: scrolls to the target row *and*
@@ -1066,63 +1071,63 @@ fun DetailTrackList(
     // The track rows themselves, shared by the portrait list (under its collapsing header item)
     // and the landscape split's right-hand list.
     val trackRows: LazyListScope.(highlightedTrackId: Long?) -> Unit = { highlightedTrackId ->
-            if (discGroups != null) {
-                // Grouping (not sorting) by disc -- within each disc's own sub-list, the
-                // relative order from the already-sorted sortedTracks is preserved, so the
-                // active Shortest/Longest sort still applies per disc rather than
-                // interleaving tracks from different discs by duration.
-                discGroups.forEach { (discNumber, discTracks) ->
-                    if (showDiscHeaders) {
-                        item(key = "disc_$discNumber") {
-                            Text(
-                                text = "Disk $discNumber",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
-                            )
-                        }
-                    }
-                    items(items = discTracks, key = { it.id }) { track ->
-                        DiscTrackRow(
-                            track = track,
-                            isPlayingThisTrack = currentTrack?.id == track.id,
-                            onClick = { onTrackClick(track) },
-                            onAddToQueue = { onAddToQueue(track) },
-                            onAddToPlaylist = { onAddToPlaylist(track) },
-                            onShare = { shareTrack(context, track) },
-                            onTrackDetails = { onOpenTrackDetails(track) },
-                            leadingNumber = trackNumbers[track.id] ?: track.trackNumber,
-                            modifier = Modifier.padding(horizontal = 8.dp)
+        if (discGroups != null) {
+            // Grouping (not sorting) by disc -- within each disc's own sub-list, the
+            // relative order from the already-sorted sortedTracks is preserved, so the
+            // active Shortest/Longest sort still applies per disc rather than
+            // interleaving tracks from different discs by duration.
+            discGroups.forEach { (discNumber, discTracks) ->
+                if (showDiscHeaders) {
+                    item(key = "disc_$discNumber") {
+                        Text(
+                            text = "Disk $discNumber",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
                         )
                     }
                 }
-            } else {
-                items(items = sortedTracks, key = { it.id }) { track ->
-                    val isPlayingThis = currentTrack?.id == track.id
-                    TrackItem(
+                items(items = discTracks, key = { it.id }) { track ->
+                    DiscTrackRow(
                         track = track,
-                        isPlayingThisTrack = isPlayingThis,
+                        isPlayingThisTrack = currentTrack?.id == track.id,
                         onClick = { onTrackClick(track) },
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                        showArtwork = showTrackArtwork,
-                        // Only meaningful once the list is actually ordered by it -- shown
-                        // under Name sort too it'd read as index-like clutter unrelated to
-                        // the alphabetical order on screen.
-                        trackNumber = if (sortOption == LibrarySortOption.TRACK_NUMBER) track.trackNumber else null,
-                        isHighlighted = track.id == highlightedTrackId,
-                        showDuration = showTrackDuration,
                         onAddToQueue = { onAddToQueue(track) },
                         onAddToPlaylist = { onAddToPlaylist(track) },
                         onShare = { shareTrack(context, track) },
-                        onTrackDetails = { onOpenTrackDetails(track) }
+                        onTrackDetails = { onOpenTrackDetails(track) },
+                        leadingNumber = trackNumbers[track.id] ?: track.trackNumber,
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     )
                 }
             }
+        } else {
+            items(items = sortedTracks, key = { it.id }) { track ->
+                val isPlayingThis = currentTrack?.id == track.id
+                TrackItem(
+                    track = track,
+                    isPlayingThisTrack = isPlayingThis,
+                    onClick = { onTrackClick(track) },
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    showArtwork = showTrackArtwork,
+                    // Only meaningful once the list is actually ordered by it -- shown
+                    // under Name sort too it'd read as index-like clutter unrelated to
+                    // the alphabetical order on screen.
+                    trackNumber = if (sortOption == LibrarySortOption.TRACK_NUMBER) track.trackNumber else null,
+                    isHighlighted = track.id == highlightedTrackId,
+                    showDuration = showTrackDuration,
+                    onAddToQueue = { onAddToQueue(track) },
+                    onAddToPlaylist = { onAddToPlaylist(track) },
+                    onShare = { shareTrack(context, track) },
+                    onTrackDetails = { onOpenTrackDetails(track) }
+                )
+            }
+        }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        if (useLandscapeSplit && heroArtwork != null) {
+        if (useLandscapeSplit) {
             // No header item in this layout (it's a separate pane), so list index == track index.
             val (splitHighlightedId, splitAlphabetJump) = rememberTrackHighlight(sortedTracks, listState, indexOffset = 0)
             AlbumLandscapeSplit(
@@ -1507,7 +1512,7 @@ fun DetailTrackList(
                                 }
                                 val visibleHeaderPx = (
                                     if (pinnedOffsetPx != null) pinnedVisiblePx else liveHeaderBottomPx
-                                ).coerceIn(0, constraints.maxHeight)
+                                    ).coerceIn(0, constraints.maxHeight)
                                 val rowsHeight = constraints.maxHeight - visibleHeaderPx
                                 val placeable = measurable.measure(
                                     constraints.copy(minHeight = rowsHeight, maxHeight = rowsHeight)
@@ -2019,72 +2024,72 @@ private fun AlbumsList(
                 )
             }
 
-                items(sortedAlbums, key = { it.name }) { album ->
-                    val backgroundColor by animateColorAsState(
-                        targetValue = if (album.name == highlightedAlbumName) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                        } else {
-                            Color.Transparent
-                        },
-                        label = "album_bg"
-                    )
-                    Row(
+            items(sortedAlbums, key = { it.name }) { album ->
+                val backgroundColor by animateColorAsState(
+                    targetValue = if (album.name == highlightedAlbumName) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                    } else {
+                        Color.Transparent
+                    },
+                    label = "album_bg"
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(backgroundColor)
+                        .clickable { onAlbumClick(album.name) }
+                        .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(backgroundColor)
-                            .clickable { onAlbumClick(album.name) }
-                            .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Album,
+                        Icon(
+                            imageVector = Icons.Default.Album,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        if (album.artworkUri != null) {
+                            val context = LocalContext.current
+                            AsyncImage(
+                                model = remember(album.artworkUri) {
+                                    ImageRequest.Builder(context)
+                                        .data(album.artworkUri)
+                                        .size(Size(128, 128))
+                                        .build()
+                                },
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            if (album.artworkUri != null) {
-                                val context = LocalContext.current
-                                AsyncImage(
-                                    model = remember(album.artworkUri) {
-                                        ImageRequest.Builder(context)
-                                            .data(album.artworkUri)
-                                            .size(Size(128, 128))
-                                            .build()
-                                    },
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.size(14.dp))
-                        Column {
-                            Text(
-                                text = album.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${album.artist} • ${album.trackCount} songs",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.size(14.dp))
+                    Column {
+                        Text(
+                            text = album.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${album.artist} • ${album.trackCount} songs",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
+        }
 
         if (canScroll) {
             AlphabetScrollbar(
@@ -2148,72 +2153,72 @@ private fun GenresList(
                 )
             }
 
-                items(sortedGenres, key = { it.name }) { genre ->
-                    val backgroundColor by animateColorAsState(
-                        targetValue = if (genre.name == highlightedGenreName) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                        } else {
-                            Color.Transparent
-                        },
-                        label = "genre_bg"
-                    )
-                    Row(
+            items(sortedGenres, key = { it.name }) { genre ->
+                val backgroundColor by animateColorAsState(
+                    targetValue = if (genre.name == highlightedGenreName) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                    } else {
+                        Color.Transparent
+                    },
+                    label = "genre_bg"
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(backgroundColor)
+                        .clickable { onGenreClick(genre.name) }
+                        .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(backgroundColor)
-                            .clickable { onGenreClick(genre.name) }
-                            .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Category,
+                        Icon(
+                            imageVector = Icons.Default.Category,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        if (genre.artworkUri != null) {
+                            val context = LocalContext.current
+                            AsyncImage(
+                                model = remember(genre.artworkUri) {
+                                    ImageRequest.Builder(context)
+                                        .data(genre.artworkUri)
+                                        .size(Size(128, 128))
+                                        .build()
+                                },
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            if (genre.artworkUri != null) {
-                                val context = LocalContext.current
-                                AsyncImage(
-                                    model = remember(genre.artworkUri) {
-                                        ImageRequest.Builder(context)
-                                            .data(genre.artworkUri)
-                                            .size(Size(128, 128))
-                                            .build()
-                                    },
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.size(14.dp))
-                        Column {
-                            Text(
-                                text = genre.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${genre.trackCount} songs",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.size(14.dp))
+                    Column {
+                        Text(
+                            text = genre.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${genre.trackCount} songs",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
+        }
 
         if (canScroll) {
             AlphabetScrollbar(
@@ -2277,72 +2282,72 @@ private fun ArtistsList(
                 )
             }
 
-                items(sortedArtists, key = { it.name }) { artist ->
-                    val backgroundColor by animateColorAsState(
-                        targetValue = if (artist.name == highlightedArtistName) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                        } else {
-                            Color.Transparent
-                        },
-                        label = "artist_bg"
-                    )
-                    Row(
+            items(sortedArtists, key = { it.name }) { artist ->
+                val backgroundColor by animateColorAsState(
+                    targetValue = if (artist.name == highlightedArtistName) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                    } else {
+                        Color.Transparent
+                    },
+                    label = "artist_bg"
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(backgroundColor)
+                        .clickable { onArtistClick(artist.name) }
+                        .padding(start = 8.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(backgroundColor)
-                            .clickable { onArtistClick(artist.name) }
-                            .padding(start = 8.dp, top = 10.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        if (artist.artworkUri != null) {
+                            val context = LocalContext.current
+                            AsyncImage(
+                                model = remember(artist.artworkUri) {
+                                    ImageRequest.Builder(context)
+                                        .data(artist.artworkUri)
+                                        .size(Size(128, 128))
+                                        .build()
+                                },
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            if (artist.artworkUri != null) {
-                                val context = LocalContext.current
-                                AsyncImage(
-                                    model = remember(artist.artworkUri) {
-                                        ImageRequest.Builder(context)
-                                            .data(artist.artworkUri)
-                                            .size(Size(128, 128))
-                                            .build()
-                                    },
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.size(14.dp))
-                        Column {
-                            Text(
-                                text = artist.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${artist.trackCount} songs",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.size(14.dp))
+                    Column {
+                        Text(
+                            text = artist.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${artist.trackCount} songs",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
+        }
 
         if (canScroll) {
             AlphabetScrollbar(
@@ -2377,45 +2382,45 @@ private fun PlaylistsList(
     val listState = rememberLazyListState()
     val isLandscape = rememberIsLandscape()
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-    // Landscape: the largest square that still leaves room for the row's own padding and the two
-    // label lines under it, capped by a third of the width so the three always fit side by side.
-    val landscapeTileSize = if (isLandscape) {
-        val fitsHeight = maxHeight - 8.dp - 24.dp - 44.dp
-        val fitsWidth = (maxWidth - 16.dp - 8.dp) / 3 - 12.dp
-        minOf(fitsHeight, fitsWidth).coerceAtLeast(72.dp)
-    } else {
-        null
-    }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = rememberListBottomPadding(), top = 8.dp, start = 8.dp, end = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        item {
-            SpotlightRow(
-                recentlyAddedTrack = recentlyAddedTrack,
-                mostPlayedTrack = mostPlayedTrack,
-                recentlyPlayedTrack = recentlyPlayedTrack,
-                onCategoryClick = onCategoryClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 12.dp),
-                tileSize = landscapeTileSize
-            )
+        // Landscape: the largest square that still leaves room for the row's own padding and the two
+        // label lines under it, capped by a third of the width so the three always fit side by side.
+        val landscapeTileSize = if (isLandscape) {
+            val fitsHeight = maxHeight - 8.dp - 24.dp - 44.dp
+            val fitsWidth = (maxWidth - 16.dp - 8.dp) / 3 - 12.dp
+            minOf(fitsHeight, fitsWidth).coerceAtLeast(72.dp)
+        } else {
+            null
         }
-
-        if (sortedPlaylists.isEmpty()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = rememberListBottomPadding(), top = 8.dp, start = 8.dp, end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             item {
-                EmptyLibrarySection(
-                    icon = Icons.AutoMirrored.Filled.QueueMusic,
-                    message = "No playlists yet.\nTap the + on Now Playing to create one.",
+                SpotlightRow(
+                    recentlyAddedTrack = recentlyAddedTrack,
+                    mostPlayedTrack = mostPlayedTrack,
+                    recentlyPlayedTrack = recentlyPlayedTrack,
+                    onCategoryClick = onCategoryClick,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 32.dp)
+                        .padding(horizontal = 4.dp, vertical = 12.dp),
+                    tileSize = landscapeTileSize
                 )
             }
-        } else {
+
+            if (sortedPlaylists.isEmpty()) {
+                item {
+                    EmptyLibrarySection(
+                        icon = Icons.AutoMirrored.Filled.QueueMusic,
+                        message = "No playlists yet.\nTap the + on Now Playing to create one.",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 32.dp)
+                    )
+                }
+            } else {
                 items(sortedPlaylists, key = { it.id }) { playlist ->
                     val playlistTracks = remember(playlist.trackIds, tracksById) {
                         playlist.trackIds.mapNotNull { tracksById[it] }
@@ -2487,7 +2492,7 @@ private fun PlaylistsList(
             }
         }
     }
-    }
+}
 
 /** e.g. 3661000ms -> "1:01:01"; under an hour -> "12:34". */
 private fun formatTotalDuration(totalMs: Long): String {

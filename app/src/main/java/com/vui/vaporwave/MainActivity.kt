@@ -1,8 +1,5 @@
 package com.vui.vaporwave
 
-import com.vui.vaporwave.ui.components.ColourPickerDialog
-import androidx.compose.ui.platform.LocalFocusManager
-import com.vui.vaporwave.model.UNKNOWN_GENRE
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -16,17 +13,12 @@ import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -40,35 +32,38 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -78,30 +73,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
-import java.util.Locale
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vui.vaporwave.data.tagging.MetadataFields
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.ExtendedTrackMetadata
 import com.vui.vaporwave.model.ThemeMode
-import com.vui.vaporwave.theme.VaporwaveTheme
+import com.vui.vaporwave.model.UNKNOWN_GENRE
 import com.vui.vaporwave.model.isInGenre
+import com.vui.vaporwave.theme.VaporwaveTheme
 import com.vui.vaporwave.ui.AppDestination
 import com.vui.vaporwave.ui.LibraryDetail
 import com.vui.vaporwave.ui.LibraryTab
@@ -109,16 +105,16 @@ import com.vui.vaporwave.ui.MetadataEditTarget
 import com.vui.vaporwave.ui.MetadataSaveState
 import com.vui.vaporwave.ui.MusicViewModel
 import com.vui.vaporwave.ui.SpotlightCategory
-import com.vui.vaporwave.ui.rememberIsLandscape
+import com.vui.vaporwave.ui.components.ColourPickerDialog
 import com.vui.vaporwave.ui.components.MiniPlayer
 import com.vui.vaporwave.ui.components.NowPlayingSheet
 import com.vui.vaporwave.ui.components.PlaylistPickerDialog
 import com.vui.vaporwave.ui.components.ReachabilityPullBox
 import com.vui.vaporwave.ui.components.TrackArtworkPickerDialog
 import com.vui.vaporwave.ui.components.VaporwaveTopBar
+import com.vui.vaporwave.ui.rememberIsLandscape
 import com.vui.vaporwave.ui.screens.ArtistDetailScreen
 import com.vui.vaporwave.ui.screens.DetailTrackList
-import com.vui.vaporwave.ui.screens.groupArtistTracksByAlbum
 import com.vui.vaporwave.ui.screens.EffectsScreen
 import com.vui.vaporwave.ui.screens.FilesScreen
 import com.vui.vaporwave.ui.screens.HeroArtwork
@@ -127,10 +123,14 @@ import com.vui.vaporwave.ui.screens.LibrarySortOption
 import com.vui.vaporwave.ui.screens.MetadataEditorScreen
 import com.vui.vaporwave.ui.screens.SearchScreen
 import com.vui.vaporwave.ui.screens.SettingsScreen
-import com.vui.vaporwave.ui.screens.shareTrack
 import com.vui.vaporwave.ui.screens.SplashScreen
 import com.vui.vaporwave.ui.screens.SplashScreenLight
 import com.vui.vaporwave.ui.screens.TrackDetailsScreen
+import com.vui.vaporwave.ui.screens.groupArtistTracksByAlbum
+import com.vui.vaporwave.ui.screens.shareTrack
+import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
 
@@ -730,832 +730,852 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        Box(modifier = Modifier
-            .fillMaxSize()
-            .onSizeChanged { containerHeightPx = it.height.toFloat() }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onSizeChanged { containerHeightPx = it.height.toFloat() }
         ) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            topBar = {
-                // Read here, not in MainAppContent's body -- see the comment on pullProgressState.
-                val pullProgress = if (isLandscape) 0f else pullProgressState.floatValue
-                val pullDp = with(density) { (pullProgress * maxPullPx).toDp() }
-                // A real (layout-affecting) spacer above the bar rather than a draw-time offset,
-                // painted the same color as the bar itself -- so growing it as the pull
-                // increases pushes the bar down with no mismatched-color gap revealed above it,
-                // and Scaffold's own content padding grows to match automatically.
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Spacer(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(pullDp)
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                    )
-                    VaporwaveTopBar(
-                        title = topBarTitle,
-                        showSwipeHint = destination == AppDestination.LIBRARY && showSwipeHint,
-                        currentLibraryTab = currentLibraryTab,
-                        destination = destination,
-                        onSearchClick = { viewModel.openSearch() },
-                        onDestinationSelected = { viewModel.setDestination(it) },
-                        onOpenEqualizer = { openSystemEqualizer() },
-                        pullProgress = pullProgress
-                    )
-                }
-            },
-            bottomBar = {
-                // Mini Player (Docked to the bottom of the screen) -- deliberately not offset by
-                // the reachability pull, so it never disappears off-screen while pulled down.
-                AnimatedVisibility(
-                    visible = currentTrack != null,
-                    enter = slideInVertically { it },
-                    exit = slideOutVertically { it }
-                ) {
-                    MiniPlayer(
-                        track = currentTrack,
-                        isPlaying = isPlaying,
-                        progress = progressProvider,
-                        onPlayPauseClick = { viewModel.togglePlayPause() },
-                        onSkipNextClick = { viewModel.skipToNext() },
-                        onSkipPreviousClick = { viewModel.skipToPrevious() },
-                        onExpandClick = { viewModel.setNowPlayingExpanded(true) },
-                        onDragDelta = { delta -> dragSheetBy(delta) },
-                        onDragStopped = { velocity -> settleSheet(velocity) }
-                    )
-                }
-            }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    // Scaffold already shrinks this content slot's height to account for the
-                    // top bar's growth (see the pull spacer above), which is also what makes
-                    // anything anchored to fillMaxHeight (like the alphabet scrollbar) compress
-                    // to fit -- an extra bottom padding here would double that shrink.
-                    .padding(innerPadding)
-            ) {
-                // Pre-warms Files/FX Studio/Settings once, immediately, off-screen -- without
-                // this, the very first switch to whichever of them the user visits first pays
-                // that screen's own cold-compose cost (vector icon inflation, `remember`-computed
-                // layout, etc.) during the same frames as the crossfade below, which was enough
-                // frame-time competition to make the fade skip straight to its end instead of
-                // animating -- exactly the class of hitch LibraryScreen's own
-                // beyondViewportPageCount already avoids for its five tabs, applied one level up
-                // here. Every destination switch after this warm-up composition reuses an
-                // already-warm composition and animates cleanly. Zero-sized (not zero-alpha):
-                // constraining to 0dp means these can never receive touch input, so the no-op
-                // callbacks below are always genuinely unreachable, not merely unlikely to fire.
-                Box(modifier = Modifier.size(0.dp)) {
-                    FilesScreen(onOpenFilePicker = {})
-                    EffectsScreen(
-                        currentSpeed = playbackSpeed,
-                        currentPitch = playbackPitch,
-                        isSlowedAndReverb = isSlowedAndReverb,
-                        onSetSpeedAndPitch = { _, _ -> },
-                        isEqEnabled = isEqEnabled,
-                        eqBandGains = eqBandGains,
-                        onSetEqualizer = { _, _ -> }
-                    )
-                    SettingsScreen(
-                        themeMode = themeMode,
-                        onSetThemeMode = {},
-                        useVaporwaveTheme = useVaporwaveTheme,
-                        onToggleVaporwaveTheme = {},
-                        useMaterialYou = useMaterialYou,
-                        onToggleMaterialYou = {},
-                        useOledBlack = useOledBlack,
-                        onToggleOledBlack = {},
-                        useArtworkColors = useArtworkColors,
-                        onToggleArtworkColors = {},
-                        customThemeColor = null,
-                        otherModeHasCustomColor = false,
-                        onOpenColourPicker = {},
-                        artworkColorsNoteVisible = false,
-                        onDismissArtworkColorsNote = {},
-                        skipSplashScreen = skipSplashScreen,
-                        onToggleSkipSplashScreen = {},
-                        isEffectivelyDark = isEffectivelyDark,
-                        hasLyricsFolderAccess = lyricsTreeUri != null,
-                        onGrantLyricsFolderAccess = {},
-                        onRescanLibrary = {}
-                    )
-                }
-
-                // A fade-through crossfade rather than the plain instant swap this used to be --
-                // switching between Library/Files/FX Studio/Settings had no transition at all.
-                // `using null` (as with the library-detail-stack transition above) skips
-                // AnimatedContent's default clipping SizeTransform: these destinations are wildly
-                // different sizes/shapes from one another, and that default would clip/zoom
-                // across the difference instead of a clean crossfade.
-                AnimatedContent(
-                    targetState = destination,
-                    transitionSpec = {
-                        fadeIn(animationSpec = tween(220, delayMillis = 90)) togetherWith
-                            fadeOut(animationSpec = tween(90)) using null
-                    },
-                    label = "destination"
-                ) { targetDestination ->
-                    when (targetDestination) {
-                        AppDestination.LIBRARY -> {
-                            LibraryScreen(
-                                tracks = tracks,
-                                allTracks = allTracks,
-                                currentTrack = currentTrack,
-                                searchQuery = searchQuery,
-                                favouriteTracks = favouriteTracks,
-                                albums = albums,
-                                genres = genres,
-                                artists = artists,
-                                playlists = playlists,
-                                recentlyAddedTracks = recentlyAddedTracks,
-                                mostPlayedTracks = mostPlayedTracks,
-                                recentlyPlayedTracks = recentlyPlayedTracks,
-                                currentTab = currentLibraryTab,
-                                onTabChanged = { viewModel.setCurrentLibraryTab(it) },
-                                onSwipeDetected = { viewModel.dismissSwipeHint() },
-                                onTrackClick = { track, context -> viewModel.playTrack(track, context) },
-                                onOpenFileClick = onPickAudioFile,
-                                onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
-                                onOpenAlbum = { name -> viewModel.openLibraryDetail(LibraryDetail.Album(name)) },
-                                onOpenGenre = { name -> viewModel.openLibraryDetail(LibraryDetail.Genre(name)) },
-                                onOpenArtist = { name -> viewModel.openLibraryDetail(LibraryDetail.Artist(name)) },
-                                onOpenPlaylist = { id -> viewModel.openLibraryDetail(LibraryDetail.PlaylistDetail(id)) },
-                                onOpenSpotlight = { category -> viewModel.openLibraryDetail(LibraryDetail.Spotlight(category)) },
-                                onAddToQueue = { track ->
-                                    viewModel.addToQueue(track)
-                                    Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
-                                },
-                                onAddToPlaylist = { track -> viewModel.openPlaylistPicker(track) },
-                                onOpenTrackDetails = { track -> viewModel.openTrackDetails(track) },
-                                reachabilityPullProgress = pullProgressState.floatValue,
-                                onPullProgressChanged = { pullProgressState.floatValue = it },
-                                isReachabilityLocked = isOneHandedActive,
-                                scrollToTracksSignal = tracksJumpSignal,
-                                tracksListState = tracksListState
-                            )
-                        }
-                        AppDestination.FILES -> {
-                            // LibraryScreen has always driven the one-handed pull gesture itself;
-                            // Files/FX Studio/Settings below get the exact same gesture from the
-                            // same shared component instead of missing it entirely.
-                            ReachabilityPullBox(
-                                pullProgress = pullProgressState.floatValue,
-                                onPullProgressChanged = { pullProgressState.floatValue = it },
-                                isLocked = isOneHandedActive,
-                                isEnabled = !isLandscape,
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                FilesScreen(
-                                    onOpenFilePicker = onPickAudioFile,
-                                    recentlyOpenedFiles = recentlyOpenedFiles,
-                                    onOpenRecentFile = { uri -> viewModel.openAndPlayUri(uri) },
-                                    onRemoveRecentFile = { uri -> viewModel.removeRecentlyOpenedFile(uri) }
-                                )
-                            }
-                        }
-                        AppDestination.EFFECTS -> {
-                            ReachabilityPullBox(
-                                pullProgress = pullProgressState.floatValue,
-                                onPullProgressChanged = { pullProgressState.floatValue = it },
-                                isLocked = isOneHandedActive,
-                                isEnabled = !isLandscape,
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                EffectsScreen(
-                                    currentSpeed = playbackSpeed,
-                                    currentPitch = playbackPitch,
-                                    isSlowedAndReverb = isSlowedAndReverb,
-                                    onSetSpeedAndPitch = { speed, pitch -> viewModel.setSpeedAndPitch(speed, pitch) },
-                                    isEqEnabled = isEqEnabled,
-                                    eqBandGains = eqBandGains,
-                                    onSetEqualizer = { enabled, gains -> viewModel.setEqualizer(enabled, gains) }
-                                )
-                            }
-                        }
-                        AppDestination.SETTINGS -> {
-                            ReachabilityPullBox(
-                                pullProgress = pullProgressState.floatValue,
-                                onPullProgressChanged = { pullProgressState.floatValue = it },
-                                isLocked = isOneHandedActive,
-                                isEnabled = !isLandscape,
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                SettingsScreen(
-                                    themeMode = themeMode,
-                                    onSetThemeMode = { viewModel.setThemeMode(it) },
-                                    useVaporwaveTheme = useVaporwaveTheme,
-                                    onToggleVaporwaveTheme = { viewModel.setUseVaporwaveTheme(it) },
-                                    useMaterialYou = useMaterialYou,
-                                    onToggleMaterialYou = { viewModel.setUseMaterialYou(it) },
-                                    useOledBlack = useOledBlack,
-                                    onToggleOledBlack = { viewModel.setUseOledBlack(it) },
-                                    useArtworkColors = useArtworkColors,
-                                    onToggleArtworkColors = { viewModel.setUseArtworkColors(it) },
-                                    customThemeColor = customTheme.colorFor(isEffectivelyDark),
-                                    otherModeHasCustomColor = customTheme.colorFor(!isEffectivelyDark) != null,
-                                    onOpenColourPicker = { showColourPicker = true },
-                                    artworkColorsNoteVisible = artworkColorsNoteVisible,
-                                    onDismissArtworkColorsNote = { viewModel.dismissArtworkColorsNote() },
-                                    skipSplashScreen = skipSplashScreen,
-                                    onToggleSkipSplashScreen = { viewModel.setSkipSplashScreen(it) },
-                                    isEffectivelyDark = isEffectivelyDark,
-                                    hasLyricsFolderAccess = lyricsTreeUri != null,
-                                    onGrantLyricsFolderAccess = { lyricsFolderLauncher.launch(null) },
-                                    onRescanLibrary = { viewModel.loadTracks(force = true) }
-                                )
-                            }
-                        }
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                topBar = {
+                    // Read here, not in MainAppContent's body -- see the comment on pullProgressState.
+                    val pullProgress = if (isLandscape) 0f else pullProgressState.floatValue
+                    val pullDp = with(density) { (pullProgress * maxPullPx).toDp() }
+                    // A real (layout-affecting) spacer above the bar rather than a draw-time offset,
+                    // painted the same color as the bar itself -- so growing it as the pull
+                    // increases pushes the bar down with no mismatched-color gap revealed above it,
+                    // and Scaffold's own content padding grows to match automatically.
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Spacer(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(pullDp)
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                        )
+                        VaporwaveTopBar(
+                            title = topBarTitle,
+                            showSwipeHint = destination == AppDestination.LIBRARY && showSwipeHint,
+                            currentLibraryTab = currentLibraryTab,
+                            destination = destination,
+                            onSearchClick = { viewModel.openSearch() },
+                            onDestinationSelected = { viewModel.setDestination(it) },
+                            onOpenEqualizer = { openSystemEqualizer() },
+                            pullProgress = pullProgress
+                        )
+                    }
+                },
+                bottomBar = {
+                    // Mini Player (Docked to the bottom of the screen) -- deliberately not offset by
+                    // the reachability pull, so it never disappears off-screen while pulled down.
+                    AnimatedVisibility(
+                        visible = currentTrack != null,
+                        enter = slideInVertically { it },
+                        exit = slideOutVertically { it }
+                    ) {
+                        MiniPlayer(
+                            track = currentTrack,
+                            isPlaying = isPlaying,
+                            progress = progressProvider,
+                            onPlayPauseClick = { viewModel.togglePlayPause() },
+                            onSkipNextClick = { viewModel.skipToNext() },
+                            onSkipPreviousClick = { viewModel.skipToPrevious() },
+                            onExpandClick = { viewModel.setNowPlayingExpanded(true) },
+                            onDragDelta = { delta -> dragSheetBy(delta) },
+                            onDragStopped = { velocity -> settleSheet(velocity) }
+                        )
                     }
                 }
-            }
-        }
-
-        // "Now Playing keeps using album art colours" note: counts a showing when Settings is on screen
-        // while a custom theme colour is active alongside Album Art Colors.
-        val customColorActive = useArtworkColors && !useVaporwaveTheme &&
-            !(useMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) &&
-            (customTheme.lightColor != null || customTheme.darkColor != null)
-        LaunchedEffect(customColorActive, destination) {
-            viewModel.updateArtworkColorsNote(
-                active = customColorActive,
-                onSettings = destination == AppDestination.SETTINGS
-            )
-        }
-
-        if (showColourPicker) {
-            ColourPickerDialog(
-                initial = customTheme,
-                startOnDark = isEffectivelyDark,
-                recentColors = recentColors,
-                onUse = { settings ->
-                    viewModel.saveCustomTheme(settings)
-                    showColourPicker = false
-                },
-                onDismiss = { showColourPicker = false }
-            )
-        }
-
-        // Playlist Picker Dialog (opened via the + button on Now Playing)
-        if (playlistPickerTarget != null) {
-            PlaylistPickerDialog(
-                playlists = playlists,
-                onSelectPlaylist = { playlistId -> viewModel.addTrackToPlaylist(playlistId) },
-                onCreatePlaylist = { name -> viewModel.createPlaylistAndAddTrack(name) },
-                onDismiss = { viewModel.dismissPlaylistPicker() }
-            )
-        }
-
-        // Playlist artwork picker (opened via the draw icon on a playlist's hero artwork)
-        if (artworkPickerPlaylistId != null) {
-            val playlistId = artworkPickerPlaylistId!!
-            val playlistTracks = playlists.find { it.id == playlistId }
-                ?.trackIds.orEmpty()
-                .mapNotNull { id -> allTracks.find { it.id == id } }
-            TrackArtworkPickerDialog(
-                tracks = playlistTracks,
-                onSelectTrack = { track -> viewModel.setPlaylistArtwork(playlistId, track.id) },
-                onDismiss = { viewModel.dismissArtworkPicker() }
-            )
-        }
-
-        // Search card: rendered as a top-level overlay here rather than nested inside the
-        // Scaffold's content slot, so it owns its own status bar / IME insets outright instead
-        // of inheriting Scaffold's innerPadding (topBar and mini player height) -- mixing the
-        // two was the source of the double-reservation bugs the previous version had.
-        AnimatedVisibility(
-            visible = isSearchOpen && !searchParkedForNowPlayingJump,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
-        ) {
-            SearchScreen(
-                query = searchQuery,
-                results = tracks,
-                currentTrack = currentTrack,
-                isPlaying = isPlaying,
-                progress = progressProvider,
-                openSequence = searchOpenSequence,
-                autoFocus = !searchSkipAutoFocus,
-                searchHistory = searchHistory,
-                onQueryChange = { viewModel.setSearchQuery(it) },
-                onHistoryEntryClick = { viewModel.setSearchQuery(it) },
-                onRemoveHistoryEntry = { viewModel.removeSearchHistoryEntry(it) },
-                onClearHistory = { viewModel.clearSearchHistory() },
-                onTrackClick = { track -> viewModel.playTrack(track, tracks) },
-                onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
-                onAddToPlaylist = { track -> viewModel.openPlaylistPicker(track) },
-                onAddToQueue = { track -> viewModel.addToQueue(track) },
-                onBack = { viewModel.closeSearch() },
-                onPlayPauseClick = { viewModel.togglePlayPause() },
-                onSkipNextClick = { viewModel.skipToNext() },
-                onSkipPreviousClick = { viewModel.skipToPrevious() },
-                onExpandNowPlaying = { viewModel.setNowPlayingExpanded(true) },
-                onNowPlayingDragDelta = { delta -> dragSheetBy(delta) },
-                onNowPlayingDragStopped = { velocity -> settleSheet(velocity) }
-            )
-        }
-
-        // Album/artist/playlist/spotlight detail: also a top-level overlay, for the same reason
-        // as search -- it rises up over the *entire* screen (status bar and top bar included)
-        // rather than being confined to the library tab's own content area beneath the top bar.
-        //
-        // The content below reads lastNonEmptyStack rather than libraryDetailStack directly:
-        // closing pops the stack (eventually to empty, to start the exit animation), but the
-        // content lambda keeps recomposing throughout that animation. Reading the live (already
-        // popped) state here would blank the overlay out instantly instead of letting it slide
-        // away with its content still visible.
-        //
-        // Mirrored synchronously during composition, and deliberately not snapshot state: doing
-        // this from a LaunchedEffect instead meant the overlay's *first* composition still saw an
-        // empty stack (effects run after composition), so it composed nothing -- a 0x0 container
-        // -- and then animated from that into the real content one pass later, which read as a
-        // zoom on the first open of the app. libraryDetailStack is the real state driving
-        // recomposition here, so this write must not schedule a pass of its own.
-        val stackMirror = remember { object { var value: List<LibraryDetail> = emptyList() } }
-        if (libraryDetailStack.isNotEmpty()) stackMirror.value = libraryDetailStack
-        val lastNonEmptyStack = stackMirror.value
-        AnimatedVisibility(
-            visible = libraryDetailStack.isNotEmpty(),
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
-        ) {
-            // A second, inner transition for navigating *within* the overlay while it's already
-            // open -- pushing/popping a level animates between them without touching the outer
-            // AnimatedVisibility above (which only cares about the overlay's own show/hide).
-            // Keyed by the stack's shape (which entries, not their internal fields) so a field
-            // changing on the current entry can never accidentally trigger this transition.
-            val stackShape = lastNonEmptyStack.map { it.stackIdentity() }
-            // AnimatedContent below fully disposes and later recreates each level's content when
-            // the stack shape changes (e.g. pushing an album on top of an artist) -- without this,
-            // any remember{} state inside that level (like which tab the artist screen was on) is
-            // gone by the time you navigate back to it, resetting to its initial value instead of
-            // where you left it. Keyed per stack entry so returning to the *same* entry restores
-            // its own saved state, the same mechanism Jetpack Navigation uses for back stacks.
-            val saveableStateHolder = rememberSaveableStateHolder()
-            // AnimatedContent composes two slots at once during a transition -- the exiting level
-            // and the entering one -- each called with its OWN frozen shape (the parameter below),
-            // not the live one. This map is what lets an exiting slot still resolve *its* detail
-            // (which may have already been popped off libraryDetailStack by the time it renders)
-            // instead of every slot falling back to whatever is newest. Entries are never removed:
-            // there are only ever a handful of stack levels in play, and getting this wrong sent
-            // both slots to the same detail during a push, which then registered the same
-            // SaveableStateProvider key twice at once and crashed.
-            val detailByIdentity = remember { mutableMapOf<Any, LibraryDetail>() }
-            lastNonEmptyStack.forEach { detailByIdentity[it.stackIdentity()] = it }
-            // Wraps AnimatedContent so this backdrop sits entirely outside the per-slot transform
-            // it applies (each slot's own fade/slide, including the alpha ramp on push/pop) --
-            // a static, never-fading opaque layer behind both slots, so a slot fading through
-            // never reveals whatever's behind the *entire* overlay (the real Library screen
-            // underneath it) instead of another opaque surface.
-            Box(modifier = Modifier.fillMaxSize()) {
+            ) { innerPadding ->
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                )
-                AnimatedContent(
-                    targetState = stackShape,
-                    transitionSpec = {
-                        // `using null` because togetherWith otherwise attaches a default
-                        // SizeTransform (clipping, spring-animated) -- every level here is a
-                        // full-screen page, so there is never a size difference worth animating,
-                        // and any that did appear would show up as a clipped zoom.
-                        //
-                        // The slide itself is an explicit tween, not slideInVertically/
-                        // slideOutVertically's own default (spring-based) animationSpec -- a
-                        // spring settling into its target isn't perfectly critically damped, so it
-                        // was overshooting by a pixel or two right at the end and correcting back,
-                        // a barely-visible "judder" as a pushed screen finished sliding into place.
-                        // tween is a monotonic interpolation with no overshoot by construction.
-                        val slideSpec = tween<IntOffset>(durationMillis = 300, easing = FastOutSlowInEasing)
-                        if (targetState.size > initialState.size) {
-                            (slideInVertically(animationSpec = slideSpec, initialOffsetY = { it }) + fadeIn()) togetherWith
-                                fadeOut() using null
-                        } else {
-                            fadeIn() togetherWith
-                                (slideOutVertically(animationSpec = slideSpec, targetOffsetY = { it }) + fadeOut()) using null
-                        }
-                    },
-                    label = "libraryDetailStack"
-                ) { animatedShape ->
-                val detail = animatedShape.lastOrNull()?.let { detailByIdentity[it] }
-                if (detail != null) {
-                    // Depth is part of the key: the same page can legitimately be on the stack twice (e.g. an
-                    // artist's page, then that same artist opened again from Now Playing), and the exiting
-                    // and entering slots would otherwise share one key and crash.
-                    saveableStateHolder.SaveableStateProvider(key = "${animatedShape.size}:${detail.stackIdentity()}") {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        // The MiniPlayer below is a sibling of the screen's own list rather than
-                        // wired through a Scaffold's innerPadding (see the comment above this
-                        // overlay's AnimatedVisibility), so the list has no automatic way to know
-                        // how tall the bar actually renders -- that height varies with the device's
-                        // navigation bar style/inset (gesture vs. legacy 3-button nav). Measuring it
-                        // here and feeding it back down as contentPadding replaces what used to be
-                        // a fixed 120.dp guess, which left list content visible underneath the bar
-                        // on devices where the real bar was taller than that guess.
-                        val miniPlayerDensity = LocalDensity.current
-                        var miniPlayerHeight by remember { mutableStateOf(120.dp) }
-                        Surface(
-                            modifier = Modifier.fillMaxSize(),
-                            color = MaterialTheme.colorScheme.background,
-                            // Rounded top corners, matching the search card -- these overlays
-                            // rise up from the bottom the same way, so they should read as the
-                            // same kind of lifted card rather than a flat, square-cornered page.
-                            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-                        ) {
-                            if (detail is LibraryDetail.Artist) {
-                                val artistTracks = allTracks.filter { it.artist == detail.name }
-                                val artworkUri = artists.find { it.name == detail.name }?.artworkUri
-                                val totalMs = artistTracks.sumOf { it.durationMs }
-                                val albumGroups = remember(artistTracks) { groupArtistTracksByAlbum(artistTracks) }
-                                ArtistDetailScreen(
-                                    title = detail.name,
-                                    subtitle = "${artistTracks.size} songs • ${formatTotalDuration(totalMs)}",
-                                    heroArtworkUri = artworkUri,
-                                    albumGroups = albumGroups,
+                        // Scaffold already shrinks this content slot's height to account for the
+                        // top bar's growth (see the pull spacer above), which is also what makes
+                        // anything anchored to fillMaxHeight (like the alphabet scrollbar) compress
+                        // to fit -- an extra bottom padding here would double that shrink.
+                        .padding(innerPadding)
+                ) {
+                    // Pre-warms Files/FX Studio/Settings once, immediately, off-screen -- without
+                    // this, the very first switch to whichever of them the user visits first pays
+                    // that screen's own cold-compose cost (vector icon inflation, `remember`-computed
+                    // layout, etc.) during the same frames as the crossfade below, which was enough
+                    // frame-time competition to make the fade skip straight to its end instead of
+                    // animating -- exactly the class of hitch LibraryScreen's own
+                    // beyondViewportPageCount already avoids for its five tabs, applied one level up
+                    // here. Every destination switch after this warm-up composition reuses an
+                    // already-warm composition and animates cleanly. Zero-sized (not zero-alpha):
+                    // constraining to 0dp means these can never receive touch input, so the no-op
+                    // callbacks below are always genuinely unreachable, not merely unlikely to fire.
+                    Box(modifier = Modifier.size(0.dp)) {
+                        FilesScreen(onOpenFilePicker = {})
+                        EffectsScreen(
+                            currentSpeed = playbackSpeed,
+                            currentPitch = playbackPitch,
+                            isSlowedAndReverb = isSlowedAndReverb,
+                            onSetSpeedAndPitch = { _, _ -> },
+                            isEqEnabled = isEqEnabled,
+                            eqBandGains = eqBandGains,
+                            onSetEqualizer = { _, _ -> }
+                        )
+                        SettingsScreen(
+                            themeMode = themeMode,
+                            onSetThemeMode = {},
+                            useVaporwaveTheme = useVaporwaveTheme,
+                            onToggleVaporwaveTheme = {},
+                            useMaterialYou = useMaterialYou,
+                            onToggleMaterialYou = {},
+                            useOledBlack = useOledBlack,
+                            onToggleOledBlack = {},
+                            useArtworkColors = useArtworkColors,
+                            onToggleArtworkColors = {},
+                            customThemeColor = null,
+                            otherModeHasCustomColor = false,
+                            onOpenColourPicker = {},
+                            artworkColorsNoteVisible = false,
+                            onDismissArtworkColorsNote = {},
+                            skipSplashScreen = skipSplashScreen,
+                            onToggleSkipSplashScreen = {},
+                            isEffectivelyDark = isEffectivelyDark,
+                            hasLyricsFolderAccess = lyricsTreeUri != null,
+                            onGrantLyricsFolderAccess = {},
+                            onRescanLibrary = {}
+                        )
+                    }
+
+                    // A fade-through crossfade rather than the plain instant swap this used to be --
+                    // switching between Library/Files/FX Studio/Settings had no transition at all.
+                    // `using null` (as with the library-detail-stack transition above) skips
+                    // AnimatedContent's default clipping SizeTransform: these destinations are wildly
+                    // different sizes/shapes from one another, and that default would clip/zoom
+                    // across the difference instead of a clean crossfade.
+                    AnimatedContent(
+                        targetState = destination,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(220, delayMillis = 90)) togetherWith
+                                fadeOut(animationSpec = tween(90)) using null
+                        },
+                        label = "destination"
+                    ) { targetDestination ->
+                        when (targetDestination) {
+                            AppDestination.LIBRARY -> {
+                                LibraryScreen(
+                                    tracks = tracks,
+                                    allTracks = allTracks,
                                     currentTrack = currentTrack,
-                                    onBack = { viewModel.closeLibraryDetail() },
-                                    onTrackClick = { track -> viewModel.playTrack(track, artistTracks) },
-                                    onOpenAlbum = { albumName -> viewModel.openLibraryDetail(LibraryDetail.Album(albumName)) },
+                                    searchQuery = searchQuery,
+                                    favouriteTracks = favouriteTracks,
+                                    albums = albums,
+                                    genres = genres,
+                                    artists = artists,
+                                    playlists = playlists,
+                                    recentlyAddedTracks = recentlyAddedTracks,
+                                    mostPlayedTracks = mostPlayedTracks,
+                                    recentlyPlayedTracks = recentlyPlayedTracks,
+                                    currentTab = currentLibraryTab,
+                                    onTabChanged = { viewModel.setCurrentLibraryTab(it) },
+                                    onSwipeDetected = { viewModel.dismissSwipeHint() },
+                                    onTrackClick = { track, context -> viewModel.playTrack(track, context) },
+                                    onOpenFileClick = onPickAudioFile,
                                     onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
+                                    onOpenAlbum = { name -> viewModel.openLibraryDetail(LibraryDetail.Album(name)) },
+                                    onOpenGenre = { name -> viewModel.openLibraryDetail(LibraryDetail.Genre(name)) },
+                                    onOpenArtist = { name -> viewModel.openLibraryDetail(LibraryDetail.Artist(name)) },
+                                    onOpenPlaylist = { id -> viewModel.openLibraryDetail(LibraryDetail.PlaylistDetail(id)) },
+                                    onOpenSpotlight = { category -> viewModel.openLibraryDetail(LibraryDetail.Spotlight(category)) },
                                     onAddToQueue = { track ->
                                         viewModel.addToQueue(track)
                                         Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
                                     },
                                     onAddToPlaylist = { track -> viewModel.openPlaylistPicker(track) },
                                     onOpenTrackDetails = { track -> viewModel.openTrackDetails(track) },
-                                    bottomContentPadding = miniPlayerHeight,
-                                    // Landscape punch-hole/notch sits on a side edge -- keep the page clear of it.
-                                    modifier = Modifier
-                                        .statusBarsPadding()
-                                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                                )
-                            } else {
-                                val payload = when (detail) {
-                                    is LibraryDetail.Album -> {
-                                        val albumTracks = allTracks.filter { it.album == detail.name }
-                                        val artworkUri = albums.find { it.name == detail.name }?.artworkUri
-                                        val totalMs = albumTracks.sumOf { it.durationMs }
-                                        LibraryDetailPayload(
-                                            title = detail.name,
-                                            subtitle = "${albumTracks.size} songs • ${formatTotalDuration(totalMs)}",
-                                            tracks = albumTracks,
-                                            showToolbar = true,
-                                            heroArtwork = HeroArtwork(artworkUri, Icons.Default.Album),
-                                            // Every row would otherwise repeat the same artwork
-                                            // already shown in the hero image above the list.
-                                            showTrackArtwork = false,
-                                            // NAME first so it's the default (DetailTrackList
-                                            // starts on availableSortOptions.first()) -- alphabetical
-                                            // is the expected default order for an album's tracks.
-                                            availableSortOptions = listOf(
-                                                LibrarySortOption.NAME,
-                                                LibrarySortOption.SHORTEST,
-                                                LibrarySortOption.LONGEST
-                                            ),
-                                            groupByDisc = true,
-                                            splitInLandscape = true,
-                                            onEditMetadata = {
-                                                viewModel.openMetadataEditor(
-                                                    MetadataEditTarget.Album(
-                                                        name = detail.name,
-                                                        artist = albumTracks.firstOrNull()?.artist ?: "",
-                                                        artworkUri = artworkUri,
-                                                        tracks = albumTracks
-                                                    )
-                                                )
-                                            }
-                                        )
-                                    }
-                                    is LibraryDetail.PlaylistDetail -> {
-                                        val playlist = playlists.find { it.id == detail.playlistId }
-                                        val playlistTracks = playlist?.trackIds.orEmpty().mapNotNull { id -> allTracks.find { it.id == id } }
-                                        val artworkUri = playlist?.artworkTrackId
-                                            ?.let { id -> allTracks.find { it.id == id }?.artworkUri }
-                                            ?: playlistTracks.firstOrNull()?.artworkUri
-                                        val totalMs = playlistTracks.sumOf { it.durationMs }
-                                        LibraryDetailPayload(
-                                            title = playlist?.name ?: "Playlist",
-                                            subtitle = "${playlistTracks.size} songs • ${formatTotalDuration(totalMs)}",
-                                            tracks = playlistTracks,
-                                            showToolbar = true,
-                                            heroArtwork = HeroArtwork(artworkUri, Icons.AutoMirrored.Filled.QueueMusic),
-                                            showTrackDuration = true,
-                                            splitInLandscape = true,
-                                            onEditPlaylistArtwork = {
-                                                viewModel.openArtworkPicker(detail.playlistId)
-                                            }
-                                        )
-                                    }
-                                    is LibraryDetail.Spotlight -> {
-                                        val categoryTracks = when (detail.category) {
-                                            SpotlightCategory.RECENTLY_ADDED -> recentlyAddedTracks
-                                            SpotlightCategory.MOST_PLAYED -> mostPlayedTracks
-                                            SpotlightCategory.RECENTLY_PLAYED -> recentlyPlayedTracks
-                                        }
-                                        LibraryDetailPayload(
-                                            title = detail.category.label,
-                                            subtitle = "${categoryTracks.size} songs",
-                                            tracks = categoryTracks,
-                                            showToolbar = false,
-                                            favouriteTracks = if (detail.category == SpotlightCategory.MOST_PLAYED) {
-                                                categoryTracks.take(2)
-                                            } else {
-                                                null
-                                            }
-                                        )
-                                    }
-                                    is LibraryDetail.Genre -> {
-                                        val genreTracks = allTracks.filter { it.isInGenre(detail.name) }
-                                        val artworkUri = genres.find { it.name.equals(detail.name, ignoreCase = true) }?.artworkUri
-                                        val totalMs = genreTracks.sumOf { it.durationMs }
-                                        LibraryDetailPayload(
-                                            title = detail.name,
-                                            subtitle = "${genreTracks.size} songs • ${formatTotalDuration(totalMs)}",
-                                            tracks = genreTracks,
-                                            showToolbar = true,
-                                            heroArtwork = HeroArtwork(artworkUri, Icons.Default.Category),
-                                            splitInLandscape = true,
-                                            // An A-Z scrollbar once the genre's tracks start with more than 10 letters.
-                                            alphabetScrollbarOverLetters = 10
-                                        )
-                                    }
-                                    is LibraryDetail.Artist -> error("handled above")
-                                }
-                                DetailTrackList(
-                                    title = payload.title,
-                                    subtitle = payload.subtitle,
-                                    tracks = payload.tracks,
-                                    currentTrack = currentTrack,
-                                    onBack = { viewModel.closeLibraryDetail() },
-                                    onTrackClick = { track -> viewModel.playTrack(track, payload.tracks) },
-                                    onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
-                                    showToolbar = payload.showToolbar,
-                                    heroArtwork = payload.heroArtwork,
-                                    showTrackArtwork = payload.showTrackArtwork,
-                                    availableSortOptions = payload.availableSortOptions,
-                                    groupByDisc = payload.groupByDisc,
-                                    splitInLandscape = payload.splitInLandscape,
-                                    alphabetScrollbarOverLetters = payload.alphabetScrollbarOverLetters,
-                                    onAddToQueue = { track ->
-                                        viewModel.addToQueue(track)
-                                        Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
-                                    },
-                                    onAddToPlaylist = { track -> viewModel.openPlaylistPicker(track) },
-                                    onOpenTrackDetails = { track -> viewModel.openTrackDetails(track) },
-                                    onEditMetadata = payload.onEditMetadata,
-                                    onEditPlaylistArtwork = payload.onEditPlaylistArtwork,
-                                    favouriteTracks = payload.favouriteTracks,
-                                    showTrackDuration = payload.showTrackDuration,
-                                    bottomContentPadding = miniPlayerHeight,
-                                    // Landscape punch-hole/notch sits on a side edge -- keep the page clear of it.
-                                    modifier = Modifier
-                                        .statusBarsPadding()
-                                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                                    reachabilityPullProgress = pullProgressState.floatValue,
+                                    onPullProgressChanged = { pullProgressState.floatValue = it },
+                                    isReachabilityLocked = isOneHandedActive,
+                                    scrollToTracksSignal = tracksJumpSignal,
+                                    tracksListState = tracksListState
                                 )
                             }
-                        }
 
-                        // The Scaffold's own mini player is hidden behind this overlay (it fully
-                        // covers the screen), so without this, playing a track from inside an
-                        // album/artist/playlist page would leave no visible player at all until
-                        // backing out. Deliberately not its own AnimatedVisibility: this whole Box
-                        // already rides the outer slide/fade when the overlay itself opens or
-                        // closes, and giving this its own independent enter/exit on top of that
-                        // doubled up into a visible second fade right as the overlay closed.
-                        if (currentTrack != null) {
-                            MiniPlayer(
-                                track = currentTrack,
-                                isPlaying = isPlaying,
-                                progress = progressProvider,
-                                onPlayPauseClick = { viewModel.togglePlayPause() },
-                                onSkipNextClick = { viewModel.skipToNext() },
-                                onSkipPreviousClick = { viewModel.skipToPrevious() },
-                                onExpandClick = { viewModel.setNowPlayingExpanded(true) },
-                                onDragDelta = { delta -> dragSheetBy(delta) },
-                                onDragStopped = { velocity -> settleSheet(velocity) },
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                                    .onSizeChanged { size ->
-                                        miniPlayerHeight = with(miniPlayerDensity) { size.height.toDp() }
-                                    }
-                            )
-                        }
-                    }
-                    }
-                }
-            }
-            }
-        }
+                            AppDestination.FILES -> {
+                                // LibraryScreen has always driven the one-handed pull gesture itself;
+                                // Files/FX Studio/Settings below get the exact same gesture from the
+                                // same shared component instead of missing it entirely.
+                                ReachabilityPullBox(
+                                    pullProgress = pullProgressState.floatValue,
+                                    onPullProgressChanged = { pullProgressState.floatValue = it },
+                                    isLocked = isOneHandedActive,
+                                    isEnabled = !isLandscape,
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    FilesScreen(
+                                        onOpenFilePicker = onPickAudioFile,
+                                        recentlyOpenedFiles = recentlyOpenedFiles,
+                                        onOpenRecentFile = { uri -> viewModel.openAndPlayUri(uri) },
+                                        onRemoveRecentFile = { uri -> viewModel.removeRecentlyOpenedFile(uri) }
+                                    )
+                                }
+                            }
 
-        // Track Details -- opened from a track row's overflow menu. Its own edit pencil opens
-        // the metadata editor for that same track, so both are handled together here. Rendered
-        // after the album/artist/playlist overlay above (not alongside it, further up), since
-        // that overlay is itself full-screen and was otherwise drawn on top of this one, making
-        // Track Details/the editor invisible even though the state change was firing correctly.
-        //
-        // Mirrored (same technique as lastNonEmptyStack above) so the slide-out animation keeps
-        // rendering the track it's closing for, instead of the content vanishing the instant
-        // trackDetailsTarget goes null and the animation playing out on an empty Box.
-        val trackDetailsMirror = remember { object { var value: AudioTrack? = null } }
-        if (trackDetailsTarget != null) trackDetailsMirror.value = trackDetailsTarget
-        val lastTrackDetails = trackDetailsMirror.value
-        AnimatedVisibility(
-            visible = trackDetailsTarget != null,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
-        ) {
-            if (lastTrackDetails != null) {
-                var extendedMetadata by remember(lastTrackDetails) { mutableStateOf<ExtendedTrackMetadata?>(null) }
-                LaunchedEffect(lastTrackDetails) {
-                    extendedMetadata = viewModel.fetchExtendedMetadata(lastTrackDetails)
-                }
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-                ) {
-                    TrackDetailsScreen(
-                        track = lastTrackDetails,
-                        extended = extendedMetadata,
-                        onBack = { viewModel.closeTrackDetails() },
-                        onEditClick = { viewModel.openMetadataEditor(MetadataEditTarget.Track(lastTrackDetails)) }
-                    )
-                }
-            }
-        }
+                            AppDestination.EFFECTS -> {
+                                ReachabilityPullBox(
+                                    pullProgress = pullProgressState.floatValue,
+                                    onPullProgressChanged = { pullProgressState.floatValue = it },
+                                    isLocked = isOneHandedActive,
+                                    isEnabled = !isLandscape,
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    EffectsScreen(
+                                        currentSpeed = playbackSpeed,
+                                        currentPitch = playbackPitch,
+                                        isSlowedAndReverb = isSlowedAndReverb,
+                                        onSetSpeedAndPitch = { speed, pitch -> viewModel.setSpeedAndPitch(speed, pitch) },
+                                        isEqEnabled = isEqEnabled,
+                                        eqBandGains = eqBandGains,
+                                        onSetEqualizer = { enabled, gains -> viewModel.setEqualizer(enabled, gains) }
+                                    )
+                                }
+                            }
 
-        // Metadata editor -- opened either from Track Details' pencil, or an album's own pencil
-        // icon (batch-editing that album's shared fields). Mirrored for the same reason as above.
-        val metadataEditMirror = remember { object { var value: MetadataEditTarget? = null } }
-        if (metadataEditTarget != null) metadataEditMirror.value = metadataEditTarget
-        val lastMetadataEdit = metadataEditMirror.value
-        AnimatedVisibility(
-            visible = metadataEditTarget != null,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
-        ) {
-            if (lastMetadataEdit != null) {
-                // A representative track to prefetch genre/recording date/album artist from --
-                // every field in the editor must be prefilled with the *current* tag value before
-                // it's shown (see MetadataEditorScreen's doc comment), so the screen isn't
-                // composed at all until this resolves.
-                val representativeTrack = when (lastMetadataEdit) {
-                    is MetadataEditTarget.Track -> lastMetadataEdit.track
-                    is MetadataEditTarget.Album -> lastMetadataEdit.tracks.firstOrNull()
-                }
-                var extendedForEditor by remember(lastMetadataEdit) { mutableStateOf<ExtendedTrackMetadata?>(null) }
-                LaunchedEffect(lastMetadataEdit) {
-                    extendedForEditor = representativeTrack?.let { viewModel.fetchExtendedMetadata(it) }
-                        ?: ExtendedTrackMetadata()
-                }
-
-                // Closing the editor once a save actually finishes -- but only while the editor
-                // is still the live target, so a stale Done from a previous edit (still playing
-                // out its close animation via the mirror above) can't fire this again.
-                LaunchedEffect(metadataSaveState, metadataEditTarget) {
-                    if (metadataSaveState is MetadataSaveState.Done && metadataEditTarget != null) {
-                        viewModel.closeMetadataEditor()
-                    }
-                }
-
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-                ) {
-                    val extended = extendedForEditor
-                    if (extended != null) {
-                        MetadataEditorScreen(
-                            target = lastMetadataEdit,
-                            extended = extended,
-                            saveState = metadataSaveState,
-                            onSave = { fields -> viewModel.saveMetadata(lastMetadataEdit, fields) },
-                            onBack = { viewModel.closeMetadataEditor() }
-                        )
-                    } else {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            androidx.compose.material3.CircularProgressIndicator()
+                            AppDestination.SETTINGS -> {
+                                ReachabilityPullBox(
+                                    pullProgress = pullProgressState.floatValue,
+                                    onPullProgressChanged = { pullProgressState.floatValue = it },
+                                    isLocked = isOneHandedActive,
+                                    isEnabled = !isLandscape,
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    SettingsScreen(
+                                        themeMode = themeMode,
+                                        onSetThemeMode = { viewModel.setThemeMode(it) },
+                                        useVaporwaveTheme = useVaporwaveTheme,
+                                        onToggleVaporwaveTheme = { viewModel.setUseVaporwaveTheme(it) },
+                                        useMaterialYou = useMaterialYou,
+                                        onToggleMaterialYou = { viewModel.setUseMaterialYou(it) },
+                                        useOledBlack = useOledBlack,
+                                        onToggleOledBlack = { viewModel.setUseOledBlack(it) },
+                                        useArtworkColors = useArtworkColors,
+                                        onToggleArtworkColors = { viewModel.setUseArtworkColors(it) },
+                                        customThemeColor = customTheme.colorFor(isEffectivelyDark),
+                                        otherModeHasCustomColor = customTheme.colorFor(!isEffectivelyDark) != null,
+                                        onOpenColourPicker = { showColourPicker = true },
+                                        artworkColorsNoteVisible = artworkColorsNoteVisible,
+                                        onDismissArtworkColorsNote = { viewModel.dismissArtworkColorsNote() },
+                                        skipSplashScreen = skipSplashScreen,
+                                        onToggleSkipSplashScreen = { viewModel.setSkipSplashScreen(it) },
+                                        isEffectivelyDark = isEffectivelyDark,
+                                        hasLyricsFolderAccess = lyricsTreeUri != null,
+                                        onGrantLyricsFolderAccess = { lyricsFolderLauncher.launch(null) },
+                                        onRescanLibrary = { viewModel.loadTracks(force = true) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // Full screen Now Playing sheet, positioned by sheetProgress so it can sit anywhere
-        // between docked and fully open. Only composed once it starts moving (or is open), to
-        // keep it off the critical path while the user is just browsing the library. Rendered
-        // last (on top of the search/library-detail overlays above) so expanding it from the
-        // mini player docked inside one of those overlays is actually visible above it.
-        // derivedStateOf so this only recomposes when the sheet actually appears/disappears --
-        // reading sheetProgress.value directly here would invalidate the whole screen on every
-        // frame of the drag, which is exactly what the offset lambda below exists to avoid.
-        val isSheetVisible by remember { derivedStateOf { sheetProgress.value > 0f } }
-        if (currentTrack != null && (isSheetVisible || isNowPlayingExpanded)) {
-            NowPlayingSheet(
-                modifier = Modifier
-                    .nestedScroll(sheetNestedScroll)
-                    .offset {
-                        // Read inside the lambda so the drag moves the sheet in the layout
-                        // phase, without recomposing its (large) content on every frame.
-                        IntOffset(0, ((1f - sheetProgress.value) * containerHeightPx).roundToInt())
+            // "Now Playing keeps using album art colours" note: counts a showing when Settings is on screen
+            // while a custom theme colour is active alongside Album Art Colors.
+            val customColorActive = useArtworkColors && !useVaporwaveTheme &&
+                !(useMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) &&
+                (customTheme.lightColor != null || customTheme.darkColor != null)
+            LaunchedEffect(customColorActive, destination) {
+                viewModel.updateArtworkColorsNote(
+                    active = customColorActive,
+                    onSettings = destination == AppDestination.SETTINGS
+                )
+            }
+
+            if (showColourPicker) {
+                ColourPickerDialog(
+                    initial = customTheme,
+                    startOnDark = isEffectivelyDark,
+                    recentColors = recentColors,
+                    onUse = { settings ->
+                        viewModel.saveCustomTheme(settings)
+                        showColourPicker = false
                     },
-                headerDragModifier = Modifier.draggable(
-                    orientation = Orientation.Vertical,
-                    state = rememberDraggableState { delta -> dragSheetBy(delta) },
-                    onDragStopped = { velocity -> settleSheet(velocity) }
-                ),
-                track = currentTrack,
-                isPlaying = isPlaying,
-                positionProvider = { playbackPositionState.value },
-                durationMs = duration,
-                lyrics = lyrics,
-                playbackSpeed = playbackSpeed,
-                isSlowedAndReverb = isSlowedAndReverb,
-                repeatMode = repeatMode,
-                isShuffle = isShuffle,
-                isFavourite = currentTrack?.id in favouriteTrackIds,
-                onToggleFavourite = { currentTrack?.let { viewModel.toggleFavourite(it.id) } },
-                onAddToPlaylist = { currentTrack?.let { viewModel.openPlaylistPicker(it) } },
-                queue = queue,
-                useArtworkColors = useArtworkColors && !useVaporwaveTheme &&
-                    !(useMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S),
-                // Neon, Material You or a custom colour is theming the app: the art's glow takes its
-                // colours instead of the default pink and cyan.
-                useThemeGlow = useVaporwaveTheme ||
-                    (useMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ||
-                    customTheme.colorFor(isEffectivelyDark) != null,
-                onQueueEntryClick = { position -> viewModel.playQueueEntry(position) },
-                onQueueMove = { from, to -> viewModel.moveQueueItem(from, to) },
-                onQueueOpened = { viewModel.ensureQueueLoaded() },
-                isOneHandedModeEnabled = isOneHandedModeLocked,
-                onToggleOneHandedMode = {
-                    val newLocked = !isOneHandedModeLocked
-                    isOneHandedModeLocked = newLocked
-                    pullProgressState.floatValue = if (newLocked) 1f else 0f
-                },
-                onDismiss = { viewModel.setNowPlayingExpanded(false) },
-                onPlayPause = { viewModel.togglePlayPause() },
-                onSeekTo = { viewModel.seekTo(it) },
-                onSeekBy = { viewModel.seekBy(it) },
-                onSkipNext = { viewModel.skipToNext() },
-                onSkipPrevious = { viewModel.skipToPrevious() },
-                onToggleRepeat = { viewModel.cycleRepeatMode() },
-                onToggleShuffle = { viewModel.toggleShuffle() },
-                onSetSpeedAndPitch = { speed, pitch -> viewModel.setSpeedAndPitch(speed, pitch) },
-                onOpenEffects = {
-                    destinationBeforeNowPlayingJump = destination
-                    returnToNowPlayingFrom = AppDestination.EFFECTS
-                    if (isSearchOpen) searchParkedForNowPlayingJump = true
-                    parkedLibraryDetailStack = libraryDetailStack
-                    viewModel.setLibraryDetailStack(emptyList())
-                    viewModel.closeTrackDetails()
-                    viewModel.setNowPlayingExpanded(false)
-                    viewModel.setDestination(AppDestination.EFFECTS)
-                },
-                onOpenAlbum = {
-                    currentTrack?.let {
-                        returnToNowPlayingDetailDepth = libraryDetailStack.size
-                        viewModel.setNowPlayingExpanded(false)
-                        viewModel.openLibraryDetail(LibraryDetail.Album(it.album))
+                    onDismiss = { showColourPicker = false }
+                )
+            }
+
+            // Playlist Picker Dialog (opened via the + button on Now Playing)
+            if (playlistPickerTarget != null) {
+                PlaylistPickerDialog(
+                    playlists = playlists,
+                    onSelectPlaylist = { playlistId -> viewModel.addTrackToPlaylist(playlistId) },
+                    onCreatePlaylist = { name -> viewModel.createPlaylistAndAddTrack(name) },
+                    onDismiss = { viewModel.dismissPlaylistPicker() }
+                )
+            }
+
+            // Playlist artwork picker (opened via the draw icon on a playlist's hero artwork)
+            if (artworkPickerPlaylistId != null) {
+                val playlistId = artworkPickerPlaylistId!!
+                val playlistTracks = playlists.find { it.id == playlistId }
+                    ?.trackIds.orEmpty()
+                    .mapNotNull { id -> allTracks.find { it.id == id } }
+                TrackArtworkPickerDialog(
+                    tracks = playlistTracks,
+                    onSelectTrack = { track -> viewModel.setPlaylistArtwork(playlistId, track.id) },
+                    onDismiss = { viewModel.dismissArtworkPicker() }
+                )
+            }
+
+            // Search card: rendered as a top-level overlay here rather than nested inside the
+            // Scaffold's content slot, so it owns its own status bar / IME insets outright instead
+            // of inheriting Scaffold's innerPadding (topBar and mini player height) -- mixing the
+            // two was the source of the double-reservation bugs the previous version had.
+            AnimatedVisibility(
+                visible = isSearchOpen && !searchParkedForNowPlayingJump,
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+            ) {
+                SearchScreen(
+                    query = searchQuery,
+                    results = tracks,
+                    currentTrack = currentTrack,
+                    isPlaying = isPlaying,
+                    progress = progressProvider,
+                    openSequence = searchOpenSequence,
+                    autoFocus = !searchSkipAutoFocus,
+                    searchHistory = searchHistory,
+                    onQueryChange = { viewModel.setSearchQuery(it) },
+                    onHistoryEntryClick = { viewModel.setSearchQuery(it) },
+                    onRemoveHistoryEntry = { viewModel.removeSearchHistoryEntry(it) },
+                    onClearHistory = { viewModel.clearSearchHistory() },
+                    onTrackClick = { track -> viewModel.playTrack(track, tracks) },
+                    onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
+                    onAddToPlaylist = { track -> viewModel.openPlaylistPicker(track) },
+                    onAddToQueue = { track -> viewModel.addToQueue(track) },
+                    onBack = { viewModel.closeSearch() },
+                    onPlayPauseClick = { viewModel.togglePlayPause() },
+                    onSkipNextClick = { viewModel.skipToNext() },
+                    onSkipPreviousClick = { viewModel.skipToPrevious() },
+                    onExpandNowPlaying = { viewModel.setNowPlayingExpanded(true) },
+                    onNowPlayingDragDelta = { delta -> dragSheetBy(delta) },
+                    onNowPlayingDragStopped = { velocity -> settleSheet(velocity) }
+                )
+            }
+
+            // Album/artist/playlist/spotlight detail: also a top-level overlay, for the same reason
+            // as search -- it rises up over the *entire* screen (status bar and top bar included)
+            // rather than being confined to the library tab's own content area beneath the top bar.
+            //
+            // The content below reads lastNonEmptyStack rather than libraryDetailStack directly:
+            // closing pops the stack (eventually to empty, to start the exit animation), but the
+            // content lambda keeps recomposing throughout that animation. Reading the live (already
+            // popped) state here would blank the overlay out instantly instead of letting it slide
+            // away with its content still visible.
+            //
+            // Mirrored synchronously during composition, and deliberately not snapshot state: doing
+            // this from a LaunchedEffect instead meant the overlay's *first* composition still saw an
+            // empty stack (effects run after composition), so it composed nothing -- a 0x0 container
+            // -- and then animated from that into the real content one pass later, which read as a
+            // zoom on the first open of the app. libraryDetailStack is the real state driving
+            // recomposition here, so this write must not schedule a pass of its own.
+            val stackMirror = remember {
+                object {
+                    var value: List<LibraryDetail> = emptyList()
+                }
+            }
+            if (libraryDetailStack.isNotEmpty()) stackMirror.value = libraryDetailStack
+            val lastNonEmptyStack = stackMirror.value
+            AnimatedVisibility(
+                visible = libraryDetailStack.isNotEmpty(),
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+            ) {
+                // A second, inner transition for navigating *within* the overlay while it's already
+                // open -- pushing/popping a level animates between them without touching the outer
+                // AnimatedVisibility above (which only cares about the overlay's own show/hide).
+                // Keyed by the stack's shape (which entries, not their internal fields) so a field
+                // changing on the current entry can never accidentally trigger this transition.
+                val stackShape = lastNonEmptyStack.map { it.stackIdentity() }
+                // AnimatedContent below fully disposes and later recreates each level's content when
+                // the stack shape changes (e.g. pushing an album on top of an artist) -- without this,
+                // any remember{} state inside that level (like which tab the artist screen was on) is
+                // gone by the time you navigate back to it, resetting to its initial value instead of
+                // where you left it. Keyed per stack entry so returning to the *same* entry restores
+                // its own saved state, the same mechanism Jetpack Navigation uses for back stacks.
+                val saveableStateHolder = rememberSaveableStateHolder()
+                // AnimatedContent composes two slots at once during a transition -- the exiting level
+                // and the entering one -- each called with its OWN frozen shape (the parameter below),
+                // not the live one. This map is what lets an exiting slot still resolve *its* detail
+                // (which may have already been popped off libraryDetailStack by the time it renders)
+                // instead of every slot falling back to whatever is newest. Entries are never removed:
+                // there are only ever a handful of stack levels in play, and getting this wrong sent
+                // both slots to the same detail during a push, which then registered the same
+                // SaveableStateProvider key twice at once and crashed.
+                val detailByIdentity = remember { mutableMapOf<Any, LibraryDetail>() }
+                lastNonEmptyStack.forEach { detailByIdentity[it.stackIdentity()] = it }
+                // Wraps AnimatedContent so this backdrop sits entirely outside the per-slot transform
+                // it applies (each slot's own fade/slide, including the alpha ramp on push/pop) --
+                // a static, never-fading opaque layer behind both slots, so a slot fading through
+                // never reveals whatever's behind the *entire* overlay (the real Library screen
+                // underneath it) instead of another opaque surface.
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                    )
+                    AnimatedContent(
+                        targetState = stackShape,
+                        transitionSpec = {
+                            // `using null` because togetherWith otherwise attaches a default
+                            // SizeTransform (clipping, spring-animated) -- every level here is a
+                            // full-screen page, so there is never a size difference worth animating,
+                            // and any that did appear would show up as a clipped zoom.
+                            //
+                            // The slide itself is an explicit tween, not slideInVertically/
+                            // slideOutVertically's own default (spring-based) animationSpec -- a
+                            // spring settling into its target isn't perfectly critically damped, so it
+                            // was overshooting by a pixel or two right at the end and correcting back,
+                            // a barely-visible "judder" as a pushed screen finished sliding into place.
+                            // tween is a monotonic interpolation with no overshoot by construction.
+                            val slideSpec = tween<IntOffset>(durationMillis = 300, easing = FastOutSlowInEasing)
+                            if (targetState.size > initialState.size) {
+                                (slideInVertically(animationSpec = slideSpec, initialOffsetY = { it }) + fadeIn()) togetherWith
+                                    fadeOut() using null
+                            } else {
+                                fadeIn() togetherWith
+                                    (slideOutVertically(animationSpec = slideSpec, targetOffsetY = { it }) + fadeOut()) using null
+                            }
+                        },
+                        label = "libraryDetailStack"
+                    ) { animatedShape ->
+                        val detail = animatedShape.lastOrNull()?.let { detailByIdentity[it] }
+                        if (detail != null) {
+                            // Depth is part of the key: the same page can legitimately be on the stack twice (e.g. an
+                            // artist's page, then that same artist opened again from Now Playing), and the exiting
+                            // and entering slots would otherwise share one key and crash.
+                            saveableStateHolder.SaveableStateProvider(key = "${animatedShape.size}:${detail.stackIdentity()}") {
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    // The MiniPlayer below is a sibling of the screen's own list rather than
+                                    // wired through a Scaffold's innerPadding (see the comment above this
+                                    // overlay's AnimatedVisibility), so the list has no automatic way to know
+                                    // how tall the bar actually renders -- that height varies with the device's
+                                    // navigation bar style/inset (gesture vs. legacy 3-button nav). Measuring it
+                                    // here and feeding it back down as contentPadding replaces what used to be
+                                    // a fixed 120.dp guess, which left list content visible underneath the bar
+                                    // on devices where the real bar was taller than that guess.
+                                    val miniPlayerDensity = LocalDensity.current
+                                    var miniPlayerHeight by remember { mutableStateOf(120.dp) }
+                                    Surface(
+                                        modifier = Modifier.fillMaxSize(),
+                                        color = MaterialTheme.colorScheme.background,
+                                        // Rounded top corners, matching the search card -- these overlays
+                                        // rise up from the bottom the same way, so they should read as the
+                                        // same kind of lifted card rather than a flat, square-cornered page.
+                                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                                    ) {
+                                        if (detail is LibraryDetail.Artist) {
+                                            val artistTracks = allTracks.filter { it.artist == detail.name }
+                                            val artworkUri = artists.find { it.name == detail.name }?.artworkUri
+                                            val totalMs = artistTracks.sumOf { it.durationMs }
+                                            val albumGroups = remember(artistTracks) { groupArtistTracksByAlbum(artistTracks) }
+                                            ArtistDetailScreen(
+                                                title = detail.name,
+                                                subtitle = "${artistTracks.size} songs • ${formatTotalDuration(totalMs)}",
+                                                heroArtworkUri = artworkUri,
+                                                albumGroups = albumGroups,
+                                                currentTrack = currentTrack,
+                                                onBack = { viewModel.closeLibraryDetail() },
+                                                onTrackClick = { track -> viewModel.playTrack(track, artistTracks) },
+                                                onOpenAlbum = { albumName -> viewModel.openLibraryDetail(LibraryDetail.Album(albumName)) },
+                                                onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
+                                                onAddToQueue = { track ->
+                                                    viewModel.addToQueue(track)
+                                                    Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
+                                                },
+                                                onAddToPlaylist = { track -> viewModel.openPlaylistPicker(track) },
+                                                onOpenTrackDetails = { track -> viewModel.openTrackDetails(track) },
+                                                bottomContentPadding = miniPlayerHeight,
+                                                // Landscape punch-hole/notch sits on a side edge -- keep the page clear of it.
+                                                modifier = Modifier
+                                                    .statusBarsPadding()
+                                                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                                            )
+                                        } else {
+                                            val payload = when (detail) {
+                                                is LibraryDetail.Album -> {
+                                                    val albumTracks = allTracks.filter { it.album == detail.name }
+                                                    val artworkUri = albums.find { it.name == detail.name }?.artworkUri
+                                                    val totalMs = albumTracks.sumOf { it.durationMs }
+                                                    LibraryDetailPayload(
+                                                        title = detail.name,
+                                                        subtitle = "${albumTracks.size} songs • ${formatTotalDuration(totalMs)}",
+                                                        tracks = albumTracks,
+                                                        showToolbar = true,
+                                                        heroArtwork = HeroArtwork(artworkUri, Icons.Default.Album),
+                                                        // Every row would otherwise repeat the same artwork
+                                                        // already shown in the hero image above the list.
+                                                        showTrackArtwork = false,
+                                                        // NAME first so it's the default (DetailTrackList
+                                                        // starts on availableSortOptions.first()) -- alphabetical
+                                                        // is the expected default order for an album's tracks.
+                                                        availableSortOptions = listOf(
+                                                            LibrarySortOption.NAME,
+                                                            LibrarySortOption.SHORTEST,
+                                                            LibrarySortOption.LONGEST
+                                                        ),
+                                                        groupByDisc = true,
+                                                        splitInLandscape = true,
+                                                        onEditMetadata = {
+                                                            viewModel.openMetadataEditor(
+                                                                MetadataEditTarget.Album(
+                                                                    name = detail.name,
+                                                                    artist = albumTracks.firstOrNull()?.artist ?: "",
+                                                                    artworkUri = artworkUri,
+                                                                    tracks = albumTracks
+                                                                )
+                                                            )
+                                                        }
+                                                    )
+                                                }
+
+                                                is LibraryDetail.PlaylistDetail -> {
+                                                    val playlist = playlists.find { it.id == detail.playlistId }
+                                                    val playlistTracks = playlist?.trackIds.orEmpty().mapNotNull { id -> allTracks.find { it.id == id } }
+                                                    val artworkUri = playlist?.artworkTrackId
+                                                        ?.let { id -> allTracks.find { it.id == id }?.artworkUri }
+                                                        ?: playlistTracks.firstOrNull()?.artworkUri
+                                                    val totalMs = playlistTracks.sumOf { it.durationMs }
+                                                    LibraryDetailPayload(
+                                                        title = playlist?.name ?: "Playlist",
+                                                        subtitle = "${playlistTracks.size} songs • ${formatTotalDuration(totalMs)}",
+                                                        tracks = playlistTracks,
+                                                        showToolbar = true,
+                                                        heroArtwork = HeroArtwork(artworkUri, Icons.AutoMirrored.Filled.QueueMusic),
+                                                        showTrackDuration = true,
+                                                        splitInLandscape = true,
+                                                        onEditPlaylistArtwork = {
+                                                            viewModel.openArtworkPicker(detail.playlistId)
+                                                        }
+                                                    )
+                                                }
+
+                                                is LibraryDetail.Spotlight -> {
+                                                    val categoryTracks = when (detail.category) {
+                                                        SpotlightCategory.RECENTLY_ADDED -> recentlyAddedTracks
+                                                        SpotlightCategory.MOST_PLAYED -> mostPlayedTracks
+                                                        SpotlightCategory.RECENTLY_PLAYED -> recentlyPlayedTracks
+                                                    }
+                                                    LibraryDetailPayload(
+                                                        title = detail.category.label,
+                                                        subtitle = "${categoryTracks.size} songs",
+                                                        tracks = categoryTracks,
+                                                        showToolbar = false,
+                                                        favouriteTracks = if (detail.category == SpotlightCategory.MOST_PLAYED) {
+                                                            categoryTracks.take(2)
+                                                        } else {
+                                                            null
+                                                        }
+                                                    )
+                                                }
+
+                                                is LibraryDetail.Genre -> {
+                                                    val genreTracks = allTracks.filter { it.isInGenre(detail.name) }
+                                                    val artworkUri = genres.find { it.name.equals(detail.name, ignoreCase = true) }?.artworkUri
+                                                    val totalMs = genreTracks.sumOf { it.durationMs }
+                                                    LibraryDetailPayload(
+                                                        title = detail.name,
+                                                        subtitle = "${genreTracks.size} songs • ${formatTotalDuration(totalMs)}",
+                                                        tracks = genreTracks,
+                                                        showToolbar = true,
+                                                        heroArtwork = HeroArtwork(artworkUri, Icons.Default.Category),
+                                                        splitInLandscape = true,
+                                                        // An A-Z scrollbar once the genre's tracks start with more than 10 letters.
+                                                        alphabetScrollbarOverLetters = 10
+                                                    )
+                                                }
+
+                                                is LibraryDetail.Artist -> error("handled above")
+                                            }
+                                            DetailTrackList(
+                                                title = payload.title,
+                                                subtitle = payload.subtitle,
+                                                tracks = payload.tracks,
+                                                currentTrack = currentTrack,
+                                                onBack = { viewModel.closeLibraryDetail() },
+                                                onTrackClick = { track -> viewModel.playTrack(track, payload.tracks) },
+                                                onShufflePlay = { pool -> viewModel.playRandomAndShuffle(pool) },
+                                                showToolbar = payload.showToolbar,
+                                                heroArtwork = payload.heroArtwork,
+                                                showTrackArtwork = payload.showTrackArtwork,
+                                                availableSortOptions = payload.availableSortOptions,
+                                                groupByDisc = payload.groupByDisc,
+                                                splitInLandscape = payload.splitInLandscape,
+                                                alphabetScrollbarOverLetters = payload.alphabetScrollbarOverLetters,
+                                                onAddToQueue = { track ->
+                                                    viewModel.addToQueue(track)
+                                                    Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
+                                                },
+                                                onAddToPlaylist = { track -> viewModel.openPlaylistPicker(track) },
+                                                onOpenTrackDetails = { track -> viewModel.openTrackDetails(track) },
+                                                onEditMetadata = payload.onEditMetadata,
+                                                onEditPlaylistArtwork = payload.onEditPlaylistArtwork,
+                                                favouriteTracks = payload.favouriteTracks,
+                                                showTrackDuration = payload.showTrackDuration,
+                                                bottomContentPadding = miniPlayerHeight,
+                                                // Landscape punch-hole/notch sits on a side edge -- keep the page clear of it.
+                                                modifier = Modifier
+                                                    .statusBarsPadding()
+                                                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                                            )
+                                        }
+                                    }
+
+                                    // The Scaffold's own mini player is hidden behind this overlay (it fully
+                                    // covers the screen), so without this, playing a track from inside an
+                                    // album/artist/playlist page would leave no visible player at all until
+                                    // backing out. Deliberately not its own AnimatedVisibility: this whole Box
+                                    // already rides the outer slide/fade when the overlay itself opens or
+                                    // closes, and giving this its own independent enter/exit on top of that
+                                    // doubled up into a visible second fade right as the overlay closed.
+                                    if (currentTrack != null) {
+                                        MiniPlayer(
+                                            track = currentTrack,
+                                            isPlaying = isPlaying,
+                                            progress = progressProvider,
+                                            onPlayPauseClick = { viewModel.togglePlayPause() },
+                                            onSkipNextClick = { viewModel.skipToNext() },
+                                            onSkipPreviousClick = { viewModel.skipToPrevious() },
+                                            onExpandClick = { viewModel.setNowPlayingExpanded(true) },
+                                            onDragDelta = { delta -> dragSheetBy(delta) },
+                                            onDragStopped = { velocity -> settleSheet(velocity) },
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                                                .onSizeChanged { size ->
+                                                    miniPlayerHeight = with(miniPlayerDensity) { size.height.toDp() }
+                                                }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
-                },
-                onOpenArtist = {
-                    currentTrack?.let {
-                        returnToNowPlayingDetailDepth = libraryDetailStack.size
-                        viewModel.setNowPlayingExpanded(false)
-                        viewModel.openLibraryDetail(LibraryDetail.Artist(it.artist))
+                }
+            }
+
+            // Track Details -- opened from a track row's overflow menu. Its own edit pencil opens
+            // the metadata editor for that same track, so both are handled together here. Rendered
+            // after the album/artist/playlist overlay above (not alongside it, further up), since
+            // that overlay is itself full-screen and was otherwise drawn on top of this one, making
+            // Track Details/the editor invisible even though the state change was firing correctly.
+            //
+            // Mirrored (same technique as lastNonEmptyStack above) so the slide-out animation keeps
+            // rendering the track it's closing for, instead of the content vanishing the instant
+            // trackDetailsTarget goes null and the animation playing out on an empty Box.
+            val trackDetailsMirror = remember {
+                object {
+                    var value: AudioTrack? = null
+                }
+            }
+            if (trackDetailsTarget != null) trackDetailsMirror.value = trackDetailsTarget
+            val lastTrackDetails = trackDetailsMirror.value
+            AnimatedVisibility(
+                visible = trackDetailsTarget != null,
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+            ) {
+                if (lastTrackDetails != null) {
+                    var extendedMetadata by remember(lastTrackDetails) { mutableStateOf<ExtendedTrackMetadata?>(null) }
+                    LaunchedEffect(lastTrackDetails) {
+                        extendedMetadata = viewModel.fetchExtendedMetadata(lastTrackDetails)
                     }
-                },
-                // Opens the track's (first) genre -- same hand-off as Album/Artist, so back returns here.
-                onOpenGenre = {
-                    currentTrack?.let {
-                        returnToNowPlayingDetailDepth = libraryDetailStack.size
-                        viewModel.setNowPlayingExpanded(false)
-                        viewModel.openLibraryDetail(LibraryDetail.Genre(it.genres.firstOrNull() ?: UNKNOWN_GENRE))
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background,
+                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                    ) {
+                        TrackDetailsScreen(
+                            track = lastTrackDetails,
+                            extended = extendedMetadata,
+                            onBack = { viewModel.closeTrackDetails() },
+                            onEditClick = { viewModel.openMetadataEditor(MetadataEditTarget.Track(lastTrackDetails)) }
+                        )
                     }
-                },
-                onOpenSettings = {
-                    destinationBeforeNowPlayingJump = destination
-                    returnToNowPlayingFrom = AppDestination.SETTINGS
-                    if (isSearchOpen) searchParkedForNowPlayingJump = true
-                    parkedLibraryDetailStack = libraryDetailStack
-                    viewModel.setLibraryDetailStack(emptyList())
-                    viewModel.closeTrackDetails()
-                    viewModel.setNowPlayingExpanded(false)
-                    viewModel.setDestination(AppDestination.SETTINGS)
-                },
-                onOpenTrackDetails = {
-                    currentTrack?.let {
-                        returnToNowPlayingFromTrackDetails = true
-                        viewModel.setNowPlayingExpanded(false)
-                        viewModel.openTrackDetails(it)
+                }
+            }
+
+            // Metadata editor -- opened either from Track Details' pencil, or an album's own pencil
+            // icon (batch-editing that album's shared fields). Mirrored for the same reason as above.
+            val metadataEditMirror = remember {
+                object {
+                    var value: MetadataEditTarget? = null
+                }
+            }
+            if (metadataEditTarget != null) metadataEditMirror.value = metadataEditTarget
+            val lastMetadataEdit = metadataEditMirror.value
+            AnimatedVisibility(
+                visible = metadataEditTarget != null,
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+            ) {
+                if (lastMetadataEdit != null) {
+                    // A representative track to prefetch genre/recording date/album artist from --
+                    // every field in the editor must be prefilled with the *current* tag value before
+                    // it's shown (see MetadataEditorScreen's doc comment), so the screen isn't
+                    // composed at all until this resolves.
+                    val representativeTrack = when (lastMetadataEdit) {
+                        is MetadataEditTarget.Track -> lastMetadataEdit.track
+                        is MetadataEditTarget.Album -> lastMetadataEdit.tracks.firstOrNull()
                     }
-                },
-                onShare = { currentTrack?.let { shareTrack(context, it) } },
-                onDeleteTrack = { currentTrack?.let { viewModel.deleteTrack(it) } }
-            )
-        }
+                    var extendedForEditor by remember(lastMetadataEdit) { mutableStateOf<ExtendedTrackMetadata?>(null) }
+                    LaunchedEffect(lastMetadataEdit) {
+                        extendedForEditor = representativeTrack?.let { viewModel.fetchExtendedMetadata(it) }
+                            ?: ExtendedTrackMetadata()
+                    }
+
+                    // Closing the editor once a save actually finishes -- but only while the editor
+                    // is still the live target, so a stale Done from a previous edit (still playing
+                    // out its close animation via the mirror above) can't fire this again.
+                    LaunchedEffect(metadataSaveState, metadataEditTarget) {
+                        if (metadataSaveState is MetadataSaveState.Done && metadataEditTarget != null) {
+                            viewModel.closeMetadataEditor()
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background,
+                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                    ) {
+                        val extended = extendedForEditor
+                        if (extended != null) {
+                            MetadataEditorScreen(
+                                target = lastMetadataEdit,
+                                extended = extended,
+                                saveState = metadataSaveState,
+                                onSave = { fields -> viewModel.saveMetadata(lastMetadataEdit, fields) },
+                                onBack = { viewModel.closeMetadataEditor() }
+                            )
+                        } else {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                androidx.compose.material3.CircularProgressIndicator()
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Full screen Now Playing sheet, positioned by sheetProgress so it can sit anywhere
+            // between docked and fully open. Only composed once it starts moving (or is open), to
+            // keep it off the critical path while the user is just browsing the library. Rendered
+            // last (on top of the search/library-detail overlays above) so expanding it from the
+            // mini player docked inside one of those overlays is actually visible above it.
+            // derivedStateOf so this only recomposes when the sheet actually appears/disappears --
+            // reading sheetProgress.value directly here would invalidate the whole screen on every
+            // frame of the drag, which is exactly what the offset lambda below exists to avoid.
+            val isSheetVisible by remember { derivedStateOf { sheetProgress.value > 0f } }
+            if (currentTrack != null && (isSheetVisible || isNowPlayingExpanded)) {
+                NowPlayingSheet(
+                    modifier = Modifier
+                        .nestedScroll(sheetNestedScroll)
+                        .offset {
+                            // Read inside the lambda so the drag moves the sheet in the layout
+                            // phase, without recomposing its (large) content on every frame.
+                            IntOffset(0, ((1f - sheetProgress.value) * containerHeightPx).roundToInt())
+                        },
+                    headerDragModifier = Modifier.draggable(
+                        orientation = Orientation.Vertical,
+                        state = rememberDraggableState { delta -> dragSheetBy(delta) },
+                        onDragStopped = { velocity -> settleSheet(velocity) }
+                    ),
+                    track = currentTrack,
+                    isPlaying = isPlaying,
+                    positionProvider = { playbackPositionState.value },
+                    durationMs = duration,
+                    lyrics = lyrics,
+                    playbackSpeed = playbackSpeed,
+                    isSlowedAndReverb = isSlowedAndReverb,
+                    repeatMode = repeatMode,
+                    isShuffle = isShuffle,
+                    isFavourite = currentTrack?.id in favouriteTrackIds,
+                    onToggleFavourite = { currentTrack?.let { viewModel.toggleFavourite(it.id) } },
+                    onAddToPlaylist = { currentTrack?.let { viewModel.openPlaylistPicker(it) } },
+                    queue = queue,
+                    useArtworkColors = useArtworkColors && !useVaporwaveTheme &&
+                        !(useMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S),
+                    // Neon, Material You or a custom colour is theming the app: the art's glow takes its
+                    // colours instead of the default pink and cyan.
+                    useThemeGlow = useVaporwaveTheme ||
+                        (useMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ||
+                        customTheme.colorFor(isEffectivelyDark) != null,
+                    onQueueEntryClick = { position -> viewModel.playQueueEntry(position) },
+                    onQueueMove = { from, to -> viewModel.moveQueueItem(from, to) },
+                    onQueueOpened = { viewModel.ensureQueueLoaded() },
+                    isOneHandedModeEnabled = isOneHandedModeLocked,
+                    onToggleOneHandedMode = {
+                        val newLocked = !isOneHandedModeLocked
+                        isOneHandedModeLocked = newLocked
+                        pullProgressState.floatValue = if (newLocked) 1f else 0f
+                    },
+                    onDismiss = { viewModel.setNowPlayingExpanded(false) },
+                    onPlayPause = { viewModel.togglePlayPause() },
+                    onSeekTo = { viewModel.seekTo(it) },
+                    onSeekBy = { viewModel.seekBy(it) },
+                    onSkipNext = { viewModel.skipToNext() },
+                    onSkipPrevious = { viewModel.skipToPrevious() },
+                    onToggleRepeat = { viewModel.cycleRepeatMode() },
+                    onToggleShuffle = { viewModel.toggleShuffle() },
+                    onSetSpeedAndPitch = { speed, pitch -> viewModel.setSpeedAndPitch(speed, pitch) },
+                    onOpenEffects = {
+                        destinationBeforeNowPlayingJump = destination
+                        returnToNowPlayingFrom = AppDestination.EFFECTS
+                        if (isSearchOpen) searchParkedForNowPlayingJump = true
+                        parkedLibraryDetailStack = libraryDetailStack
+                        viewModel.setLibraryDetailStack(emptyList())
+                        viewModel.closeTrackDetails()
+                        viewModel.setNowPlayingExpanded(false)
+                        viewModel.setDestination(AppDestination.EFFECTS)
+                    },
+                    onOpenAlbum = {
+                        currentTrack?.let {
+                            returnToNowPlayingDetailDepth = libraryDetailStack.size
+                            viewModel.setNowPlayingExpanded(false)
+                            viewModel.openLibraryDetail(LibraryDetail.Album(it.album))
+                        }
+                    },
+                    onOpenArtist = {
+                        currentTrack?.let {
+                            returnToNowPlayingDetailDepth = libraryDetailStack.size
+                            viewModel.setNowPlayingExpanded(false)
+                            viewModel.openLibraryDetail(LibraryDetail.Artist(it.artist))
+                        }
+                    },
+                    // Opens the track's (first) genre -- same hand-off as Album/Artist, so back returns here.
+                    onOpenGenre = {
+                        currentTrack?.let {
+                            returnToNowPlayingDetailDepth = libraryDetailStack.size
+                            viewModel.setNowPlayingExpanded(false)
+                            viewModel.openLibraryDetail(LibraryDetail.Genre(it.genres.firstOrNull() ?: UNKNOWN_GENRE))
+                        }
+                    },
+                    onOpenSettings = {
+                        destinationBeforeNowPlayingJump = destination
+                        returnToNowPlayingFrom = AppDestination.SETTINGS
+                        if (isSearchOpen) searchParkedForNowPlayingJump = true
+                        parkedLibraryDetailStack = libraryDetailStack
+                        viewModel.setLibraryDetailStack(emptyList())
+                        viewModel.closeTrackDetails()
+                        viewModel.setNowPlayingExpanded(false)
+                        viewModel.setDestination(AppDestination.SETTINGS)
+                    },
+                    onOpenTrackDetails = {
+                        currentTrack?.let {
+                            returnToNowPlayingFromTrackDetails = true
+                            viewModel.setNowPlayingExpanded(false)
+                            viewModel.openTrackDetails(it)
+                        }
+                    },
+                    onShare = { currentTrack?.let { shareTrack(context, it) } },
+                    onDeleteTrack = { currentTrack?.let { viewModel.deleteTrack(it) } }
+                )
+            }
         }
     }
 }

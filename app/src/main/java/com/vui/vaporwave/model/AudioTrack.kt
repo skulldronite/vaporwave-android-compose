@@ -73,14 +73,14 @@ data class AudioTrack(
             val badge = formatBadge
             val parts = mutableListOf(badge)
             if (bitDepth > 16) {
-                parts.add("${bitDepth}-bit")
+                parts.add("$bitDepth-bit")
             }
             if (sampleRateHz > 0) {
                 val khz = sampleRateHz / 1000f
                 parts.add(if (khz == khz.toInt().toFloat()) "${khz.toInt()} kHz" else "%.1f kHz".format(khz))
             }
             if (bitrateKbps > 0) {
-                parts.add("${bitrateKbps} kbps")
+                parts.add("$bitrateKbps kbps")
             } else if (badge == "FLAC" || badge == "WAV") {
                 parts.add("Lossless")
             }

@@ -59,14 +59,12 @@ object FlacLyricsReader {
         return null
     }
 
-    private fun be24(bytes: ByteArray, offset: Int): Int =
-        ((bytes[offset].toInt() and 0xFF) shl 16) or
-            ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
-            (bytes[offset + 2].toInt() and 0xFF)
+    private fun be24(bytes: ByteArray, offset: Int): Int = ((bytes[offset].toInt() and 0xFF) shl 16) or
+        ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+        (bytes[offset + 2].toInt() and 0xFF)
 
-    private fun le32(bytes: ByteArray, offset: Int): Int =
-        (bytes[offset].toInt() and 0xFF) or
-            ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
-            ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
-            ((bytes[offset + 3].toInt() and 0xFF) shl 24)
+    private fun le32(bytes: ByteArray, offset: Int): Int = (bytes[offset].toInt() and 0xFF) or
+        ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+        ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
+        ((bytes[offset + 3].toInt() and 0xFF) shl 24)
 }

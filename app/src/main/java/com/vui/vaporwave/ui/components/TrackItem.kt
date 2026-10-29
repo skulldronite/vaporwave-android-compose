@@ -1,7 +1,5 @@
 package com.vui.vaporwave.ui.components
 
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,6 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
@@ -217,28 +217,40 @@ fun TrackItem(
                             DropdownMenuItem(
                                 text = { Text("Add to Queue") },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
-                                onClick = { isMenuExpanded = false; onAddToQueue() }
+                                onClick = {
+                                    isMenuExpanded = false
+                                    onAddToQueue()
+                                }
                             )
                         }
                         if (onAddToPlaylist != null) {
                             DropdownMenuItem(
                                 text = { Text("Add to Playlist") },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
-                                onClick = { isMenuExpanded = false; onAddToPlaylist() }
+                                onClick = {
+                                    isMenuExpanded = false
+                                    onAddToPlaylist()
+                                }
                             )
                         }
                         if (onShare != null) {
                             DropdownMenuItem(
                                 text = { Text("Share") },
                                 leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
-                                onClick = { isMenuExpanded = false; onShare() }
+                                onClick = {
+                                    isMenuExpanded = false
+                                    onShare()
+                                }
                             )
                         }
                         if (onTrackDetails != null) {
                             DropdownMenuItem(
                                 text = { Text("Track Details") },
                                 leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
-                                onClick = { isMenuExpanded = false; onTrackDetails() }
+                                onClick = {
+                                    isMenuExpanded = false
+                                    onTrackDetails()
+                                }
                             )
                         }
                     }

@@ -1,21 +1,23 @@
 package com.vui.vaporwave.service
 
-import androidx.media3.exoplayer.source.ShuffleOrder
-import androidx.media3.common.MediaMetadata
-import android.net.Uri
 import android.app.PendingIntent
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.Equalizer
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ShuffleOrder
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
@@ -37,6 +39,7 @@ import kotlinx.coroutines.launch
  * system media notifications, audio focus, and headset disconnect events.
  * Extends AndroidX Media3 MediaSessionService.
  */
+@OptIn(UnstableApi::class)
 class VaporwavePlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
@@ -68,6 +71,7 @@ class VaporwavePlaybackService : MediaSessionService() {
     // fixed, non-configurable 10 seconds of zero progress before reporting anything -- this polls
     // position ourselves so rebuildPlayer() can fire in ~2s instead of waiting out that full 10s.
     private var stallWatchdogJob: Job? = null
+
     // Guards against the watchdog and Media3's own (slower) detector both calling rebuildPlayer()
     // for the same stall -- the watchdog wins almost every time, so this just skips the redundant
     // second rebuild rather than running it twice back to back.
@@ -175,7 +179,8 @@ class VaporwavePlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .build()
         return ExoPlayer.Builder(this)
-            .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
+            // Second argument: handleAudioFocus.
+            .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
@@ -303,9 +308,7 @@ class VaporwavePlaybackService : MediaSessionService() {
             .build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
-        return mediaSession
-    }
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     // Without this, swipe-dismissing the app from Recents while paused (or with no queue) leaves
     // the service and its ExoPlayer instance alive indefinitely in the background.
@@ -380,8 +383,7 @@ class VaporwavePlaybackService : MediaSessionService() {
         return order
     }
 
-    private fun isUserQueued(exoPlayer: ExoPlayer, index: Int): Boolean =
-        exoPlayer.getMediaItemAt(index).mediaMetadata.extras?.getBoolean(EXTRA_USER_QUEUED) == true
+    private fun isUserQueued(exoPlayer: ExoPlayer, index: Int): Boolean = exoPlayer.getMediaItemAt(index).mediaMetadata.extras?.getBoolean(EXTRA_USER_QUEUED) == true
 
     /**
      * "Add to Queue": the first song added plays right after the current one, and each song added
@@ -593,8 +595,10 @@ class VaporwavePlaybackService : MediaSessionService() {
         const val EXTRA_QUEUE_ARTWORK = "artwork"
         const val EXTRA_QUEUE_FROM = "from"
         const val EXTRA_QUEUE_TO = "to"
+
         /** MediaMetadata extra flagging an item that was added through "Add to Queue". */
         const val EXTRA_USER_QUEUED = "com.vui.vaporwave.userQueued"
+
         /** MediaMetadata extra giving every queued item a unique, reorder-proof identity. */
         const val EXTRA_QUEUE_UID = "com.vui.vaporwave.queueUid"
         private const val TAG = "VaporwaveDebug"

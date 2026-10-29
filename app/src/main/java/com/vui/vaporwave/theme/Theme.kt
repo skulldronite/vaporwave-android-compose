@@ -1,11 +1,7 @@
 package com.vui.vaporwave.theme
 
-import androidx.compose.ui.graphics.toArgb
-import com.materialkolor.dynamicColorScheme
-import com.materialkolor.PaletteStyle
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.material3.ColorScheme
 import android.os.Build
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -14,7 +10,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.material3.dynamicColorScheme
 
 private val OledCardGray = Color(0xFF121212)
 private val OledSeekbarGray = Color(0xFF1E1E1E)
@@ -93,9 +94,14 @@ val VaporwaveLightColorScheme = lightColorScheme(
  * colour. With the standard style a strong colour (green especially) visibly tinted every surface,
  * so white backgrounds weren't white any more.
  */
+// Material Kolor 6 defaults to the 2025 colour spec; pinned to 2021 so custom theme colours look
+// exactly as they did on Kolor 4/5.
+private val SPEC = ColorSpec.SpecVersion.SPEC_2021
+
 private fun customColorScheme(seed: Color, dark: Boolean): ColorScheme {
-    val accents = dynamicColorScheme(seedColor = seed, isDark = dark, style = PaletteStyle.TonalSpot)
-    val neutrals = dynamicColorScheme(seedColor = seed, isDark = dark, style = PaletteStyle.Neutral)
+    val accents = dynamicColorScheme(seedColor = seed, isDark = dark, style = PaletteStyle.TonalSpot, specVersion = SPEC)
+    val neutrals = dynamicColorScheme(seedColor = seed, isDark = dark, style = PaletteStyle.Neutral, specVersion = SPEC)
+
     // Taken a step further: what little colour the neutral style still carries is cut by about
     // two thirds, leaving surfaces that read as plain white / grey / black with only a faint hint.
     fun quiet(color: Color): Color {
@@ -144,15 +150,19 @@ fun VaporwaveTheme(
         // that case; SettingsScreen dims its toggle to make that explicit rather than silent).
         val base = when {
             useVaporwaveTheme -> if (darkTheme) VaporwaveDarkColorScheme else VaporwaveLightColorScheme
+
             useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             }
+
             // The user's own colour, run through the same kind of palette generation Material You uses
             // (Neon and Material You both outrank it; Settings greys its row out while either is on).
             customColor != null -> customColorScheme(Color(customColor), darkTheme)
+
             // Neither Neon nor Material You (or Material You unavailable pre-Android 12): a
             // plain, unbranded Material 3 baseline rather than silently falling back to neon.
             darkTheme -> darkColorScheme()
+
             else -> lightColorScheme()
         }
 

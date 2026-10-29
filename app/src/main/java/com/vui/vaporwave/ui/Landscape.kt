@@ -9,5 +9,4 @@ import androidx.compose.ui.platform.LocalConfiguration
  * so rotating recomposes readers of this instead of recreating the activity.
  */
 @Composable
-fun rememberIsLandscape(): Boolean =
-    LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+fun rememberIsLandscape(): Boolean = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE

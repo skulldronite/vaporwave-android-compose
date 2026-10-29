@@ -125,18 +125,18 @@ fun ImageCropperDialog(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .windowInsetsPadding(WindowInsets.systemBars),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = "Move and scale",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 18.dp, bottom = 4.dp),
+                modifier = Modifier.padding(top = 18.dp, bottom = 4.dp)
             )
             Text(
                 text = "Drag to reposition · pinch to zoom",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Box(
@@ -144,7 +144,7 @@ fun ImageCropperDialog(
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 16.dp),
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.Center
             ) {
                 BoxWithConstraints {
                     val density = LocalDensity.current
@@ -170,7 +170,7 @@ fun ImageCropperDialog(
                                     offset += pan
                                     clamp()
                                 }
-                            },
+                            }
                     ) {
                         Image(
                             bitmap = image,
@@ -186,7 +186,7 @@ fun ImageCropperDialog(
                                     scaleY = zoom
                                     translationX = offset.x
                                     translationY = offset.y
-                                },
+                                }
                         )
                     }
                     // A plain border stands in for the circular cropper's ring. No dimmed
@@ -196,7 +196,7 @@ fun ImageCropperDialog(
                     Box(
                         modifier = Modifier
                             .size(sideDp)
-                            .border(2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(4.dp)),
+                            .border(2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
                     )
                 }
             }
@@ -206,18 +206,18 @@ fun ImageCropperDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 20.dp, top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f).height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(16.dp)
                 ) { Text("Cancel") }
                 Button(
                     onClick = { onCropped(cropSquare(source, cropPx, zoom, offset)) },
                     enabled = cropPx > 0f,
                     modifier = Modifier.weight(1f).height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(16.dp)
                 ) { Text("Use photo") }
             }
         }

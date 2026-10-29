@@ -1,16 +1,13 @@
 package com.vui.vaporwave.ui.components
 
-import kotlin.math.roundToInt
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
@@ -56,17 +54,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.vui.vaporwave.model.CustomThemeSettings
 import com.vui.vaporwave.ui.rememberIsLandscape
+import kotlin.math.roundToInt
 
 private const val FIXED_SATURATION = 0.65f
 private const val FIXED_VALUE = 0.85f
@@ -97,8 +97,7 @@ private class ModeDraft(initialColor: Int?) {
     }
 }
 
-private fun Color.toArgbInt(): Int =
-    android.graphics.Color.argb(255, (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
+private fun Color.toArgbInt(): Int = android.graphics.Color.argb(255, (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
 
 /**
  * Picks the theme colour: a hue slider, a hex field, the last colours used, and separate Light and
@@ -183,7 +182,10 @@ fun ColourPickerDialog(
                             PickerExtras(draft, recentColors)
                             Spacer(modifier = Modifier.height(12.dp))
                             PickerButtons(
-                                onReset = { draft.isSet = false; draft.setFromColor(DefaultSeed.toArgbInt()) },
+                                onReset = {
+                                    draft.isSet = false
+                                    draft.setFromColor(DefaultSeed.toArgbInt())
+                                },
                                 onCancel = onDismiss,
                                 onUse = { onUse(light.toSettings(dark)) }
                             )
@@ -195,7 +197,10 @@ fun ColourPickerDialog(
                     PickerExtras(draft, recentColors)
                     Spacer(modifier = Modifier.height(16.dp))
                     PickerButtons(
-                        onReset = { draft.isSet = false; draft.setFromColor(DefaultSeed.toArgbInt()) },
+                        onReset = {
+                            draft.isSet = false
+                            draft.setFromColor(DefaultSeed.toArgbInt())
+                        },
                         onCancel = onDismiss,
                         onUse = { onUse(light.toSettings(dark)) }
                     )

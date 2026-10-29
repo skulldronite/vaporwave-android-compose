@@ -1,11 +1,9 @@
 package com.vui.vaporwave.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Animatable
-import kotlinx.coroutines.launch
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -40,23 +38,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.size.Size
 import com.vui.vaporwave.model.QueueEntry
+import kotlinx.coroutines.launch
 
 /**
  * The playback queue, shown in place of the album art on Now Playing. Rows are in play order; the
@@ -121,8 +121,10 @@ fun QueuePanel(
         when {
             // Out of view entirely (a long jump): bring it up near the top, previous song in view.
             next == null -> listState.animateScrollToItem((currentPosition - 1).coerceAtLeast(0))
+
             next.offset + next.size > layout.viewportEndOffset ->
                 listState.animateScrollBy((next.offset + next.size - layout.viewportEndOffset).toFloat())
+
             next.offset < layout.viewportStartOffset ->
                 listState.animateScrollBy((next.offset - layout.viewportStartOffset).toFloat())
         }
@@ -325,8 +327,11 @@ private fun QueueRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(
-                if (entry.isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                else androidx.compose.ui.graphics.Color.Transparent
+                if (entry.isCurrent) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                } else {
+                    androidx.compose.ui.graphics.Color.Transparent
+                }
             )
             .clickable(onClick = onClick)
             .padding(start = 6.dp, top = 4.dp, bottom = 4.dp),

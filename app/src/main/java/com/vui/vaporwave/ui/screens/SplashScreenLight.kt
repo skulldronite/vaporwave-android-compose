@@ -1,8 +1,6 @@
 package com.vui.vaporwave.ui.screens
 
 import android.graphics.Matrix
-import android.graphics.Paint as AndroidPaint
-import android.graphics.Path as AndroidPath
 import android.graphics.PathMeasure
 import android.graphics.RectF
 import androidx.compose.animation.core.Animatable
@@ -13,11 +11,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,6 +35,8 @@ import com.vui.vaporwave.theme.SplashPinkBright
 import com.vui.vaporwave.theme.SplashPinkGlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import android.graphics.Paint as AndroidPaint
+import android.graphics.Path as AndroidPath
 
 /**
  * Light-theme counterpart to [SplashScreen] -- same handwriting reveal and flicker timing, but

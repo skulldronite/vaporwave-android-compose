@@ -35,9 +35,15 @@ object FlacTagWriter {
 
             val fullBlock = original.copyOfRange(blockStart, blockEnd)
             when (type) {
-                0 -> streamInfoBlock = fullBlock // STREAMINFO, always kept, always first
-                TYPE_VORBIS_COMMENT, TYPE_PICTURE -> Unit // dropped -- rebuilt fresh below
-                1 -> Unit // PADDING -- dropped, no need to preserve wasted space
+                0 -> streamInfoBlock = fullBlock
+
+                // STREAMINFO, always kept, always first
+                TYPE_VORBIS_COMMENT, TYPE_PICTURE -> Unit
+
+                // dropped -- rebuilt fresh below
+                1 -> Unit
+
+                // PADDING -- dropped, no need to preserve wasted space
                 else -> keptBlocks.add(fullBlock)
             }
 
@@ -119,8 +125,7 @@ object FlacTagWriter {
         return blockHeader(TYPE_PICTURE, bodyBytes.size) + bodyBytes
     }
 
-    private fun blockHeader(type: Int, length: Int): ByteArray =
-        byteArrayOf((type and 0x7F).toByte()) + be24Encode(length)
+    private fun blockHeader(type: Int, length: Int): ByteArray = byteArrayOf((type and 0x7F).toByte()) + be24Encode(length)
 
     private fun clearLastFlag(block: ByteArray): ByteArray {
         val copy = block.copyOf()
@@ -134,10 +139,9 @@ object FlacTagWriter {
         return copy
     }
 
-    private fun be24(bytes: ByteArray, offset: Int): Int =
-        ((bytes[offset].toInt() and 0xFF) shl 16) or
-            ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
-            (bytes[offset + 2].toInt() and 0xFF)
+    private fun be24(bytes: ByteArray, offset: Int): Int = ((bytes[offset].toInt() and 0xFF) shl 16) or
+        ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+        (bytes[offset + 2].toInt() and 0xFF)
 
     private fun be24Encode(n: Int): ByteArray = byteArrayOf(
         ((n ushr 16) and 0xFF).toByte(),

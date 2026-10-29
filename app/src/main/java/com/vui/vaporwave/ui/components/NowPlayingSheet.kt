@@ -1,32 +1,16 @@
 package com.vui.vaporwave.ui.components
 
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.material.icons.filled.Category
-import com.vui.vaporwave.ui.rememberArtworkAccent
-import androidx.compose.ui.graphics.lerp
-import androidx.activity.compose.BackHandler
-import com.vui.vaporwave.model.QueueEntry
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import android.widget.Toast
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -37,26 +21,29 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import com.vui.vaporwave.ui.rememberIsLandscape
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -65,15 +52,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -118,6 +111,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -126,9 +120,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -139,13 +136,15 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.size.Size as CoilSize
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.LyricLine
 import com.vui.vaporwave.model.LyricsResult
+import com.vui.vaporwave.model.QueueEntry
 import com.vui.vaporwave.theme.VaporCyan
 import com.vui.vaporwave.theme.VaporMint
 import com.vui.vaporwave.theme.VaporPink
+import com.vui.vaporwave.ui.rememberArtworkAccent
+import com.vui.vaporwave.ui.rememberIsLandscape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -154,6 +153,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import coil3.size.Size as CoilSize
 
 /** The lyrics tile's dark-mode background -- deliberately not any theme token, since the tile
  *  swaps to a plain white/dark-gray pair regardless of which color scheme (Neon, Material You,
@@ -281,6 +281,7 @@ fun NowPlayingSheet(
         useThemeGlow -> themePrimary
         else -> null
     }
+
     // On a light background a glow has to be much more saturated to be seen at all, so in light mode
     // the colour is pushed to a vivid, mid-bright version of itself.
     fun vivid(color: Color): Color {
@@ -568,6 +569,7 @@ fun NowPlayingSheet(
                                     .fillMaxSize()
                                     .padding(20.dp)
                             )
+
                             is LyricsResult.Plain -> PlainLyricsView(
                                 text = currentLyrics.text,
                                 textColor = lyricsTextColor,
@@ -872,7 +874,10 @@ fun NowPlayingSheet(
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .size(if (isLandscape) 30.dp else 36.dp)
-                            .graphicsLayer { scaleX = previousBump.value; scaleY = previousBump.value }
+                            .graphicsLayer {
+                                scaleX = previousBump.value
+                                scaleY = previousBump.value
+                            }
                     )
                 }
             }
@@ -908,13 +913,13 @@ fun NowPlayingSheet(
                     },
                 shape = CircleShape,
                 colors = IconButtonDefaults.filledIconButtonColors(
-                                            containerColor = accent,
-                        contentColor = onAccent
-                    )
-                ) {
-                    MorphingPlayPauseIcon(
-                        isPlaying = isPlaying,
-                        tint = onAccent,
+                    containerColor = accent,
+                    contentColor = onAccent
+                )
+            ) {
+                MorphingPlayPauseIcon(
+                    isPlaying = isPlaying,
+                    tint = onAccent,
                     modifier = Modifier.size(if (isLandscape) 26.dp else 30.dp)
                 )
             }
@@ -948,7 +953,10 @@ fun NowPlayingSheet(
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .size(if (isLandscape) 30.dp else 36.dp)
-                            .graphicsLayer { scaleX = nextBump.value; scaleY = nextBump.value }
+                            .graphicsLayer {
+                                scaleX = nextBump.value
+                                scaleY = nextBump.value
+                            }
                     )
                 }
             }

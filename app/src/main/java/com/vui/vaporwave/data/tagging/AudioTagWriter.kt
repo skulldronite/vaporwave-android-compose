@@ -11,14 +11,12 @@ object AudioTagWriter {
     /** Formats with no reliable, widely-supported way to embed writable tags at all. */
     val unsupportedFormats = setOf("AAC", "OGG", "OPUS", "ALAC", "AIFF", "WEBM", "AUDIO")
 
-    fun rewrite(original: ByteArray, formatBadge: String, fields: MetadataFields): ByteArray {
-        return when (formatBadge) {
-            "MP3" -> Mp3TagWriter.rewrite(original, fields)
-            "FLAC" -> FlacTagWriter.rewrite(original, fields)
-            "WAV" -> WavTagWriter.rewrite(original, fields)
-            "M4A" -> Mp4TagWriter.rewrite(original, fields)
-            else -> throw UnsupportedOperationException("Editing $formatBadge tags isn't supported yet")
-        }
+    fun rewrite(original: ByteArray, formatBadge: String, fields: MetadataFields): ByteArray = when (formatBadge) {
+        "MP3" -> Mp3TagWriter.rewrite(original, fields)
+        "FLAC" -> FlacTagWriter.rewrite(original, fields)
+        "WAV" -> WavTagWriter.rewrite(original, fields)
+        "M4A" -> Mp4TagWriter.rewrite(original, fields)
+        else -> throw UnsupportedOperationException("Editing $formatBadge tags isn't supported yet")
     }
 }
 
