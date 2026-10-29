@@ -13,8 +13,8 @@ import com.vui.vaporwave.ui.MusicViewModel
 import com.vui.vaporwave.ui.rememberIsLandscape
 import com.vui.vaporwave.ui.screens.EffectsScreen
 import com.vui.vaporwave.ui.screens.FilesScreen
-import com.vui.vaporwave.ui.screens.SettingsScreen
 import com.vui.vaporwave.ui.screens.library.LibraryScreen
+import com.vui.vaporwave.ui.screens.settings.SettingsScreen
 
 /**
  * The app's top-level pages. Each collects only the ViewModel state it shows, so a scan finishing
