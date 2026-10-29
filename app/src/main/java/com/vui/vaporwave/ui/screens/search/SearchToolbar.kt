@@ -1,35 +1,22 @@
 package com.vui.vaporwave.ui.screens.search
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.vui.vaporwave.model.AudioTrack
+import com.vui.vaporwave.ui.components.OptionMenuButton
 import com.vui.vaporwave.ui.screens.library.ShuffleDiceButton
 
 enum class SearchSortOption(val label: String, val icon: ImageVector) {
@@ -66,9 +53,6 @@ internal fun SearchToolbar(
     onShuffleClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var isSortMenuExpanded by remember { mutableStateOf(false) }
-    var isDirectionMenuExpanded by remember { mutableStateOf(false) }
-
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -77,69 +61,21 @@ internal fun SearchToolbar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box {
-                TextButton(onClick = { isSortMenuExpanded = true }) {
-                    Icon(
-                        imageVector = sortOption.icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(sortOption.label, style = MaterialTheme.typography.labelMedium)
-                }
-                DropdownMenu(
-                    expanded = isSortMenuExpanded,
-                    onDismissRequest = { isSortMenuExpanded = false }
-                ) {
-                    SearchSortOption.entries.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(option.label) },
-                            leadingIcon = { Icon(option.icon, contentDescription = null) },
-                            trailingIcon = {
-                                if (option == sortOption) {
-                                    Icon(Icons.Default.Check, contentDescription = null)
-                                }
-                            },
-                            onClick = {
-                                onSortOptionSelected(option)
-                                isSortMenuExpanded = false
-                            }
-                        )
-                    }
-                }
-            }
+            OptionMenuButton(
+                selected = sortOption,
+                options = SearchSortOption.entries,
+                label = { it.label },
+                icon = { it.icon },
+                onSelected = onSortOptionSelected
+            )
 
-            Box {
-                TextButton(onClick = { isDirectionMenuExpanded = true }) {
-                    Icon(
-                        imageVector = sortDirection.icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(sortDirection.label, style = MaterialTheme.typography.labelMedium)
-                }
-                DropdownMenu(
-                    expanded = isDirectionMenuExpanded,
-                    onDismissRequest = { isDirectionMenuExpanded = false }
-                ) {
-                    SearchSortDirection.entries.forEach { direction ->
-                        DropdownMenuItem(
-                            text = { Text(direction.label) },
-                            leadingIcon = { Icon(direction.icon, contentDescription = null) },
-                            trailingIcon = {
-                                if (direction == sortDirection) {
-                                    Icon(Icons.Default.Check, contentDescription = null)
-                                }
-                            },
-                            onClick = {
-                                onSortDirectionSelected(direction)
-                                isDirectionMenuExpanded = false
-                            }
-                        )
-                    }
-                }
-            }
+            OptionMenuButton(
+                selected = sortDirection,
+                options = SearchSortDirection.entries,
+                label = { it.label },
+                icon = { it.icon },
+                onSelected = onSortDirectionSelected
+            )
         }
 
         ShuffleDiceButton(onShuffleClick = onShuffleClick)

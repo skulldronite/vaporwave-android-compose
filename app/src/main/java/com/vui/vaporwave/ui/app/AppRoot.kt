@@ -24,7 +24,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vui.vaporwave.theme.VaporwaveTheme
 import com.vui.vaporwave.ui.MusicViewModel
 import com.vui.vaporwave.ui.screens.SplashScreen
-import com.vui.vaporwave.ui.screens.SplashScreenLight
 
 /**
  * The theme and the once-per-process splash around [MainApp]. [window] is the activity's, used to
@@ -87,17 +86,11 @@ fun AppRoot(
                 label = "splash"
             ) { splashVisible ->
                 if (splashVisible) {
-                    if (effectiveDarkTheme) {
-                        SplashScreen(
-                            backgroundColor = MaterialTheme.colorScheme.background,
-                            onFinished = { showSplash = false }
-                        )
-                    } else {
-                        SplashScreenLight(
-                            backgroundColor = MaterialTheme.colorScheme.background,
-                            onFinished = { showSplash = false }
-                        )
-                    }
+                    SplashScreen(
+                        backgroundColor = MaterialTheme.colorScheme.background,
+                        isDark = effectiveDarkTheme,
+                        onFinished = { showSplash = false }
+                    )
                 } else {
                     // Disables the stretch/"jelly" overscroll effect for every scrollable
                     // in the app (all the LazyColumns, the pager, etc.) -- applied once

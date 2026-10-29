@@ -20,6 +20,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposePath
@@ -32,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import com.vui.vaporwave.R
+import com.vui.vaporwave.theme.SplashPinkBright
+import com.vui.vaporwave.theme.SplashPinkGlow
 import com.vui.vaporwave.theme.VaporCyan
 import com.vui.vaporwave.theme.VaporPink
 import kotlinx.coroutines.delay
@@ -43,10 +46,16 @@ import android.graphics.Path as AndroidPath
  * A one-shot "handwriting" intro: the word "Vaporwave" is traced on screen in a cursive script,
  * stroke by stroke, before the real app appears. Calls [onFinished] once the reveal (plus a
  * short hold) completes.
+ *
+ * The dark theme draws the tube in a pink-violet-cyan neon gradient with a light glow halo. That
+ * combination washes out to near-illegible against a light [backgroundColor], so with [isDark]
+ * false the tube is a single saturated pink and the glow is a soft pink instead -- same reveal and
+ * flicker timing either way.
  */
 @Composable
 fun SplashScreen(
-    backgroundColor: androidx.compose.ui.graphics.Color,
+    backgroundColor: Color,
+    isDark: Boolean,
     onFinished: () -> Unit
 ) {
     val context = LocalContext.current
@@ -194,7 +203,12 @@ fun SplashScreen(
         val composePath = revealed.asComposePath()
         // A vivid violet mid-stop keeps this saturated -- a plain two-color pink-to-cyan blend
         // mixes to a washed-out pale blue-grey in the middle, which reads as pastel rather than lit.
-        val brush = Brush.linearGradient(listOf(VaporPink, Color(0xFFD44BFF), VaporCyan))
+        val tubeBrush = if (isDark) {
+            Brush.linearGradient(listOf(VaporPink, Color(0xFFD44BFF), VaporCyan))
+        } else {
+            SolidColor(SplashPinkBright)
+        }
+        val glowBrush = if (isDark) tubeBrush else SolidColor(SplashPinkGlow)
         val glowAmount = glow.value
 
         // A real tube's glow falls off smoothly around it; stacking several widening, fading
@@ -210,7 +224,7 @@ fun SplashScreen(
         for ((width, alpha) in glowLayers) {
             drawPath(
                 path = composePath,
-                brush = brush,
+                brush = glowBrush,
                 alpha = alpha * glowAmount,
                 style = Stroke(width = width.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
@@ -219,7 +233,7 @@ fun SplashScreen(
         // The tube's own colour.
         drawPath(
             path = composePath,
-            brush = brush,
+            brush = tubeBrush,
             alpha = glowAmount,
             style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         )

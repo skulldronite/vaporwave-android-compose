@@ -69,18 +69,7 @@ internal fun ColumnScope.DetailEmptyWithHero(
             textAlign = TextAlign.Center
         )
     }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "No songs here yet",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
+    EmptyTracksMessage()
 }
 
 /** Compact detail page (no hero artwork): a title row over a plain list. */
@@ -132,18 +121,7 @@ internal fun ColumnScope.DetailPlainList(
     }
 
     if (tracks.isEmpty()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "No songs here yet",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        EmptyTracksMessage()
     } else {
         if (showToolbar) {
             AnimatedVisibility(visible = isAtTop) {
@@ -181,5 +159,22 @@ internal fun ColumnScope.DetailPlainList(
                 )
             }
         }
+    }
+}
+
+/** Centered placeholder for a detail page with no tracks. */
+@Composable
+private fun EmptyTracksMessage() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "No songs here yet",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

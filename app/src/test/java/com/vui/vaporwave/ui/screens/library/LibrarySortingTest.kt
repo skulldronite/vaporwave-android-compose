@@ -60,15 +60,15 @@ class LibrarySortingTest {
     }
 
     @Test
-    fun sortAlbums_byTrackCountAndName() {
+    fun sortSummaries_byTrackCountAndName() {
         val albums = listOf(
             AlbumSummary("b", "x", null, trackCount = 2),
             AlbumSummary("A", "x", null, trackCount = 9),
             AlbumSummary("c", "x", null, trackCount = 5)
         )
-        assertEquals(listOf("A", "c", "b"), sortAlbums(albums, LibrarySortOption.MOST_TRACKS).map { it.name })
-        assertEquals(listOf("b", "c", "A"), sortAlbums(albums, LibrarySortOption.LEAST_TRACKS).map { it.name })
-        assertEquals(listOf("A", "b", "c"), sortAlbums(albums, LibrarySortOption.NAME).map { it.name })
+        assertEquals(listOf("A", "c", "b"), sortSummaries(albums, LibrarySortOption.MOST_TRACKS, { it.name }, { it.trackCount }).map { it.name })
+        assertEquals(listOf("b", "c", "A"), sortSummaries(albums, LibrarySortOption.LEAST_TRACKS, { it.name }, { it.trackCount }).map { it.name })
+        assertEquals(listOf("A", "b", "c"), sortSummaries(albums, LibrarySortOption.NAME, { it.name }, { it.trackCount }).map { it.name })
     }
 
     @Test

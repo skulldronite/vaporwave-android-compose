@@ -8,10 +8,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.vui.vaporwave.model.AlbumSummary
-import com.vui.vaporwave.model.ArtistSummary
 import com.vui.vaporwave.model.AudioTrack
-import com.vui.vaporwave.model.GenreSummary
 
 enum class LibrarySortOption(val label: String, val icon: ImageVector) {
     NAME("Name", Icons.Default.SortByAlpha),
@@ -90,20 +87,17 @@ internal fun stableTrackNumbers(tracks: List<AudioTrack>): Map<Long, Int> {
     return numbers
 }
 
-internal fun sortAlbums(albums: List<AlbumSummary>, sortOption: LibrarySortOption): List<AlbumSummary> = when (sortOption) {
-    LibrarySortOption.MOST_TRACKS -> albums.sortedByDescending { it.trackCount }
-    LibrarySortOption.LEAST_TRACKS -> albums.sortedBy { it.trackCount }
-    else -> albums.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-}
-
-internal fun sortGenres(genres: List<GenreSummary>, sortOption: LibrarySortOption): List<GenreSummary> = when (sortOption) {
-    LibrarySortOption.MOST_TRACKS -> genres.sortedByDescending { it.trackCount }
-    LibrarySortOption.LEAST_TRACKS -> genres.sortedBy { it.trackCount }
-    else -> genres.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-}
-
-internal fun sortArtists(artists: List<ArtistSummary>, sortOption: LibrarySortOption): List<ArtistSummary> = when (sortOption) {
-    LibrarySortOption.MOST_TRACKS -> artists.sortedByDescending { it.trackCount }
-    LibrarySortOption.LEAST_TRACKS -> artists.sortedBy { it.trackCount }
-    else -> artists.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+/**
+ * Album / genre / artist rows: ordered by track count for the "most / least tracks" options, and
+ * by name (ignoring case) otherwise.
+ */
+internal fun <T> sortSummaries(
+    items: List<T>,
+    sortOption: LibrarySortOption,
+    name: (T) -> String,
+    trackCount: (T) -> Int
+): List<T> = when (sortOption) {
+    LibrarySortOption.MOST_TRACKS -> items.sortedByDescending(trackCount)
+    LibrarySortOption.LEAST_TRACKS -> items.sortedBy(trackCount)
+    else -> items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, name))
 }

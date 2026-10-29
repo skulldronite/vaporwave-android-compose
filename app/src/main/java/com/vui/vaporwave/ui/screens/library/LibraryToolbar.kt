@@ -5,23 +5,14 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,6 +26,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.vui.vaporwave.ui.components.OptionMenuButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -50,8 +42,6 @@ internal fun LibraryToolbar(
     modifier: Modifier = Modifier,
     availableSortOptions: List<LibrarySortOption> = LibrarySortOption.entries
 ) {
-    var isSortMenuExpanded by remember { mutableStateOf(false) }
-
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -59,37 +49,13 @@ internal fun LibraryToolbar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box {
-            TextButton(onClick = { isSortMenuExpanded = true }) {
-                Icon(
-                    imageVector = sortOption.icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.size(6.dp))
-                Text(sortOption.label, style = MaterialTheme.typography.labelMedium)
-            }
-            DropdownMenu(
-                expanded = isSortMenuExpanded,
-                onDismissRequest = { isSortMenuExpanded = false }
-            ) {
-                availableSortOptions.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option.label) },
-                        leadingIcon = { Icon(option.icon, contentDescription = null) },
-                        trailingIcon = {
-                            if (option == sortOption) {
-                                Icon(Icons.Default.Check, contentDescription = null)
-                            }
-                        },
-                        onClick = {
-                            onSortOptionSelected(option)
-                            isSortMenuExpanded = false
-                        }
-                    )
-                }
-            }
-        }
+        OptionMenuButton(
+            selected = sortOption,
+            options = availableSortOptions,
+            label = { it.label },
+            icon = { it.icon },
+            onSelected = onSortOptionSelected
+        )
 
         ShuffleDiceButton(onShuffleClick = onShuffleClick)
     }
