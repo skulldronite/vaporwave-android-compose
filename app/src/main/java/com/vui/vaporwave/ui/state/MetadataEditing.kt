@@ -52,10 +52,6 @@ class MetadataEditing(
         _metadataSaveState.value = MetadataSaveState.Idle
     }
 
-    fun resetMetadataSaveState() {
-        _metadataSaveState.value = MetadataSaveState.Idle
-    }
-
     /**
      * Writes [fields] into the file(s) behind [target] -- one track, or (for an album/artist edit)
      * every track under it. Requests write access first where the platform supports asking for it

@@ -37,7 +37,6 @@ class QueueController(
     val queue: StateFlow<List<QueueEntry>> = _queue.asStateFlow()
 
     private var nextQueueUid = 1L
-    private var currentPlaylist: List<AudioTrack> = emptyList()
 
     /**
      * Resolves the current track from whatever the session is already sitting on, same id lookup
@@ -171,7 +170,6 @@ class QueueController(
 
     private fun loadQueue(track: AudioTrack, playlist: List<AudioTrack>, play: Boolean) {
         val controller = player.controller ?: return
-        currentPlaylist = playlist
         state.currentTrackFlow.value = track
 
         val startIndex = playlist.indexOfFirst { it.contentUri == track.contentUri }.coerceAtLeast(0)

@@ -63,7 +63,6 @@ class VaporwavePlaybackService : MediaSessionService() {
     // swapping which ExoPlayer that field points to.
     private val playerListener = object : Player.Listener {
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
-            Log.i(TAG, "onAudioSessionIdChanged: $audioSessionId")
             audioEffectSession.open(audioSessionId)
             equalizer.scheduleRebuild(audioSessionId)
         }
@@ -100,30 +99,16 @@ class VaporwavePlaybackService : MediaSessionService() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            val stateName = when (playbackState) {
-                Player.STATE_IDLE -> "IDLE"
-                Player.STATE_BUFFERING -> "BUFFERING"
-                Player.STATE_READY -> "READY"
-                Player.STATE_ENDED -> "ENDED"
-                else -> playbackState.toString()
-            }
-            Log.i(TAG, "onPlaybackStateChanged: $stateName")
             if (playbackState == Player.STATE_READY) {
                 pendingRestoreParameters?.let { restoreParams ->
                     pendingRestoreParameters = null
-                    Log.i(TAG, "onPlaybackStateChanged: restoring speed=${restoreParams.speed} pitch=${restoreParams.pitch} after rebuild")
                     player?.playbackParameters = restoreParams
                 }
             }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            Log.i(TAG, "onIsPlayingChanged: $isPlaying")
             if (isPlaying) stallWatchdog.start() else stallWatchdog.stop()
-        }
-
-        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-            Log.i(TAG, "onPlaybackParametersChanged: speed=${playbackParameters.speed} pitch=${playbackParameters.pitch}")
         }
 
         // Warms the notification artwork cache for whatever track is coming up *next* while
@@ -168,11 +153,6 @@ class VaporwavePlaybackService : MediaSessionService() {
         val stuckIndex = oldPlayer?.currentMediaItemIndex ?: 0
         val stuckPosition = oldPlayer?.currentPosition ?: 0L
         val stuckParameters = oldPlayer?.playbackParameters ?: PlaybackParameters.DEFAULT
-        Log.i(
-            TAG,
-            "rebuildPlayer: queueSize=${queueItems.size} index=$stuckIndex position=$stuckPosition " +
-                "speed=${stuckParameters.speed} pitch=${stuckParameters.pitch}"
-        )
         // Only worth restoring if it was actually non-default -- skips a pointless no-op
         // reassignment on the common case where the stall happened at normal playback speed.
         pendingRestoreParameters = stuckParameters.takeIf { it != PlaybackParameters.DEFAULT }
@@ -197,7 +177,6 @@ class VaporwavePlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        Log.i(TAG, "onCreate() pid=${android.os.Process.myPid()}")
 
         bitmapLoader = (application as VaporwaveApplication).notificationBitmapLoader
 
@@ -235,7 +214,6 @@ class VaporwavePlaybackService : MediaSessionService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         val activePlayer = player
         val willStop = activePlayer == null || !activePlayer.playWhenReady || activePlayer.mediaItemCount == 0
-        Log.i(TAG, "onTaskRemoved: willStop=$willStop playWhenReady=${activePlayer?.playWhenReady} mediaItemCount=${activePlayer?.mediaItemCount}")
         if (willStop) {
             stopSelf()
         }
@@ -249,7 +227,6 @@ class VaporwavePlaybackService : MediaSessionService() {
     )
 
     override fun onDestroy() {
-        Log.i(TAG, "onDestroy() pid=${android.os.Process.myPid()}", Exception("onDestroy stack trace"))
         serviceScope.cancel()
         audioEffectSession.close()
         equalizer.release()
@@ -282,6 +259,6 @@ class VaporwavePlaybackService : MediaSessionService() {
 
         /** MediaMetadata extra giving every queued item a unique, reorder-proof identity. */
         const val EXTRA_QUEUE_UID = "com.vui.vaporwave.queueUid"
-        private const val TAG = "VaporwaveDebug"
+        private const val TAG = "VaporwavePlayback"
     }
 }

@@ -93,25 +93,10 @@ class PlaybackEffects(
         // stallWatchdog/onPlayerError now catches and self-heals the underlying engine stall in a
         // couple of seconds regardless if it still fires at this rate, so this doesn't have to be
         // the only thing standing between a fast slider and dead audio anymore.
-        android.util.Log.i("VaporwaveDebug", "setSpeedAndPitch: requested speed=$speed pitch=$pitch clampedSpeed=$clampedSpeed clampedPitch=$clampedPitch")
         speedAndPitchApplyJob?.cancel()
         speedAndPitchApplyJob = scope.launch {
             delay(20)
-            android.util.Log.i("VaporwaveDebug", "setSpeedAndPitch: applying speed=$clampedSpeed pitch=$clampedPitch")
             controller.playbackParameters = PlaybackParameters(clampedSpeed, clampedPitch)
-        }
-    }
-
-    /**
-     * Toggles the iconic Vaporwave Slowed + Pitch Mode (0.85x speed, 0.85x pitch).
-     */
-    fun toggleSlowedAndReverb() {
-        if (_isSlowedAndReverb.value) {
-            setSpeedAndPitch(1.0f, 1.0f)
-            _isSlowedAndReverb.value = false
-        } else {
-            setSpeedAndPitch(0.85f, 0.85f)
-            _isSlowedAndReverb.value = true
         }
     }
 

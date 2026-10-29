@@ -5,7 +5,6 @@ import android.content.Context
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.provider.MediaStore
-import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import com.vui.vaporwave.data.lyrics.EmbeddedLyricsReader
 import com.vui.vaporwave.data.lyrics.LrcParser
@@ -50,9 +49,7 @@ class LyricsRepository(private val context: Context) {
      */
     suspend fun fetchLyrics(track: AudioTrack): LyricsResult? = withContext(Dispatchers.IO) {
         val uri = track.contentUri
-        Log.d(LYRICS_TAG, "fetchLyrics: track=${track.title} contentUri=$uri")
         if (uri == null) {
-            Log.d(LYRICS_TAG, "fetchLyrics: no contentUri, giving up")
             return@withContext null
         }
 
@@ -60,31 +57,20 @@ class LyricsRepository(private val context: Context) {
         if (syncedLines != null) return@withContext LyricsResult.Synced(syncedLines)
 
         val embeddedText = fetchEmbeddedLyrics(uri, track.formatBadge)
-        Log.d(LYRICS_TAG, "fetchLyrics: embedded -> ${if (embeddedText != null) "${embeddedText.length} chars" else "null"}")
         return@withContext embeddedText?.let { LyricsResult.Plain(it) }
     }
 
     private suspend fun fetchSyncedLyrics(uri: Uri): List<LyricLine>? {
         val filePath = context.resolveFilePath(uri)
-        Log.d(LYRICS_TAG, "fetchSyncedLyrics: resolveFilePath -> $filePath")
         if (filePath == null) return null
         val lrcPath = filePath.substringBeforeLast('.', filePath) + ".lrc"
-        Log.d(LYRICS_TAG, "fetchSyncedLyrics: looking for lrc at $lrcPath")
 
         val viaFile = readLrcViaFile(lrcPath)
-        Log.d(LYRICS_TAG, "fetchSyncedLyrics: readLrcViaFile -> ${if (viaFile != null) "${viaFile.length} chars" else "null"}")
         val viaMediaStore = viaFile ?: readLrcViaMediaStore(lrcPath)
-        if (viaFile == null) {
-            Log.d(LYRICS_TAG, "fetchSyncedLyrics: readLrcViaMediaStore -> ${if (viaMediaStore != null) "${viaMediaStore.length} chars" else "null"}")
-        }
 
         val lrcText = viaMediaStore ?: readLrcViaSafTree(lrcPath)
-        if (viaMediaStore == null) {
-            Log.d(LYRICS_TAG, "fetchSyncedLyrics: readLrcViaSafTree -> ${if (lrcText != null) "${lrcText.length} chars" else "null"}")
-        }
 
         val result = lrcText?.let { text -> LrcParser.parse(text).takeIf { it.isNotEmpty() } }
-        Log.d(LYRICS_TAG, "fetchSyncedLyrics: parsed -> ${result?.size ?: 0} lines")
         return result
     }
 
@@ -117,22 +103,18 @@ class LyricsRepository(private val context: Context) {
             buffer.toByteArray()
         }
     } catch (e: Exception) {
-        Log.d(LYRICS_TAG, "readPrefixBytes: threw ${e.javaClass.simpleName}: ${e.message}")
         null
     }
 
     private fun readLrcViaFile(path: String): String? = try {
         val file = File(path)
-        Log.d(LYRICS_TAG, "readLrcViaFile: exists=${file.exists()} canRead=${file.canRead()} isFile=${file.isFile}")
         file.takeIf { it.isFile }?.readText()
     } catch (e: Exception) {
-        Log.d(LYRICS_TAG, "readLrcViaFile: threw ${e.javaClass.simpleName}: ${e.message}")
         null
     }
 
     private suspend fun readLrcViaMediaStore(path: String): String? {
         val firstUri = queryLrcContentUri(path)
-        Log.d(LYRICS_TAG, "readLrcViaMediaStore: initial query -> $firstUri")
         firstUri?.let { return readTextFromUri(it) }
 
         // Not indexed yet (a .lrc dropped in after the last media scan, or an OEM scanner that
@@ -146,7 +128,6 @@ class LyricsRepository(private val context: Context) {
         // 6261-6563-authority Uri, but a follow-up "external" query still came back empty).
         val scannedUri = suspendCancellableCoroutine<Uri?> { continuation ->
             MediaScannerConnection.scanFile(context, arrayOf(path), null) { _, resultUri ->
-                Log.d(LYRICS_TAG, "readLrcViaMediaStore: scanFile callback resultUri=$resultUri")
                 if (continuation.isActive) continuation.resume(resultUri)
             }
         }
@@ -163,12 +144,10 @@ class LyricsRepository(private val context: Context) {
         val volumes = try {
             MediaStore.getExternalVolumeNames(context)
         } catch (e: Exception) {
-            Log.d(LYRICS_TAG, "queryLrcContentUriAcrossVolumes: threw ${e.javaClass.simpleName}: ${e.message}")
             emptySet()
         }
         for (volume in volumes) {
             queryLrcContentUriInVolume(path, volume)?.let {
-                Log.d(LYRICS_TAG, "queryLrcContentUriAcrossVolumes: found in volume '$volume' -> $it")
                 return it
             }
         }
@@ -192,7 +171,6 @@ class LyricsRepository(private val context: Context) {
                 }
             }
         } catch (e: Exception) {
-            Log.d(LYRICS_TAG, "queryLrcContentUriInVolume($volume): threw ${e.javaClass.simpleName}: ${e.message}")
             null
         }
     }
@@ -200,7 +178,6 @@ class LyricsRepository(private val context: Context) {
     private fun readTextFromUri(uri: Uri): String? = try {
         context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() }
     } catch (e: Exception) {
-        Log.d(LYRICS_TAG, "readTextFromUri: threw ${e.javaClass.simpleName}: ${e.message}")
         null
     }
 
@@ -213,23 +190,19 @@ class LyricsRepository(private val context: Context) {
     private fun readLrcViaSafTree(lrcPath: String): String? {
         val treeUriString = prefs.getString(KEY_LYRICS_TREE_URI, null)
         if (treeUriString == null) {
-            Log.d(LYRICS_TAG, "readLrcViaSafTree: no folder granted yet")
             return null
         }
         val root = try {
             DocumentFile.fromTreeUri(context, Uri.parse(treeUriString))
         } catch (e: Exception) {
-            Log.d(LYRICS_TAG, "readLrcViaSafTree: fromTreeUri threw ${e.javaClass.simpleName}: ${e.message}")
             null
         }
         if (root == null || !root.isDirectory) {
-            Log.d(LYRICS_TAG, "readLrcViaSafTree: granted tree is missing or not a directory")
             return null
         }
 
         val targetName = File(lrcPath).name
         val found = findFileByName(root, targetName, maxDepth = 8)
-        Log.d(LYRICS_TAG, "readLrcViaSafTree: search for '$targetName' -> ${found?.uri}")
         return found?.uri?.let { readTextFromUri(it) }
     }
 
@@ -260,7 +233,6 @@ class LyricsRepository(private val context: Context) {
 
     private companion object {
         private const val KEY_LYRICS_TREE_URI = "lyrics_tree_uri"
-        private const val LYRICS_TAG = "VaporwaveLyrics"
         private const val EMBEDDED_LYRICS_PREFIX_BYTES = 8 * 1024 * 1024
     }
 }

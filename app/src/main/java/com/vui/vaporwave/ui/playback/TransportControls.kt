@@ -27,11 +27,6 @@ class TransportControls(
 
     fun togglePlayPause() {
         val controller = player.controller ?: return
-        android.util.Log.i(
-            "VaporwaveDebug",
-            "togglePlayPause: isPlaying=${controller.isPlaying} playbackState=${controller.playbackState} " +
-                "mediaItemCount=${controller.mediaItemCount} playerError=${controller.playerError}"
-        )
         if (controller.isPlaying) {
             controller.pause()
         } else {

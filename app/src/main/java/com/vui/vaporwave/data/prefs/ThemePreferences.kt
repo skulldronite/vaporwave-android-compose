@@ -24,10 +24,6 @@ class ThemePreferences(private val context: Context) {
         prefs.edit().putBoolean(KEY_SEEN_SWIPE_HINT, true).apply()
     }
 
-    suspend fun loadUseVaporwaveTheme(): Boolean = withContext(Dispatchers.IO) {
-        useVaporwaveThemeSync()
-    }
-
     suspend fun saveUseVaporwaveTheme(useVaporwave: Boolean) = withContext(Dispatchers.IO) {
         prefs.edit().putBoolean(KEY_USE_VAPORWAVE_THEME, useVaporwave).apply()
     }
@@ -42,13 +38,6 @@ class ThemePreferences(private val context: Context) {
      * wrong theme for a frame or two right at launch.
      */
     fun useVaporwaveThemeSync(): Boolean = prefs.getBoolean(KEY_USE_VAPORWAVE_THEME, false)
-
-    // Read-only now -- kept so loadThemeMode()/themeModeSync() can migrate a pre-ThemeMode
-    // install's prior dark/light choice instead of everyone landing on SYSTEM the first time
-    // this version runs.
-    suspend fun loadUseDarkTheme(): Boolean = withContext(Dispatchers.IO) {
-        prefs.getBoolean(KEY_USE_DARK_THEME, true)
-    }
 
     suspend fun loadThemeMode(): ThemeMode = withContext(Dispatchers.IO) {
         themeModeSync()

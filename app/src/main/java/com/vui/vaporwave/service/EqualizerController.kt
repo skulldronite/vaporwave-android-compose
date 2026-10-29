@@ -1,7 +1,6 @@
 package com.vui.vaporwave.service
 
 import android.media.audiofx.Equalizer
-import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -53,7 +52,6 @@ internal class EqualizerController(private val scope: CoroutineScope) {
     }
 
     fun recreate(audioSessionId: Int) {
-        Log.i(TAG, "recreateEqualizer: audioSessionId=$audioSessionId desiredEqEnabled=$desiredEnabled")
         // Same session this equalizer is already attached to -- most "changed" notifications
         // settle back on the id they started from, so without this an idle player sitting on an
         // unchanged session would still pay a release+recreate for every notification.
@@ -128,9 +126,5 @@ internal class EqualizerController(private val scope: CoroutineScope) {
             // The effect may have been released concurrently (session id changing mid-apply), or
             // an OEM DSP rejected the setting -- either way, nothing left to do but drop it.
         }
-    }
-
-    private companion object {
-        const val TAG = "VaporwaveDebug"
     }
 }

@@ -2,7 +2,6 @@ package com.vui.vaporwave.service
 
 import android.net.Uri
 import android.os.Bundle
-import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -59,11 +58,6 @@ internal object PlaybackQueue {
         while (insertPosition < order.size && isUserQueued(exoPlayer, order[insertPosition])) {
             insertPosition++
         }
-        Log.i(
-            TAG,
-            "addToQueue: count=${exoPlayer.mediaItemCount} shuffle=${exoPlayer.shuffleModeEnabled} " +
-                "currentIndex=${exoPlayer.currentMediaItemIndex} currentPosition=$currentPosition insertPosition=$insertPosition"
-        )
         if (!exoPlayer.shuffleModeEnabled) {
             exoPlayer.addMediaItem(insertPosition, item)
         } else {
@@ -105,6 +99,4 @@ internal object PlaybackQueue {
     }
 
     private fun isUserQueued(exoPlayer: ExoPlayer, index: Int): Boolean = exoPlayer.getMediaItemAt(index).mediaMetadata.extras?.getBoolean(VaporwavePlaybackService.EXTRA_USER_QUEUED) == true
-
-    private const val TAG = "VaporwaveDebug"
 }

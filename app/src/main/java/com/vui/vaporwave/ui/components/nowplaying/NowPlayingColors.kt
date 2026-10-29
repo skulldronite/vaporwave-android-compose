@@ -38,7 +38,6 @@ internal fun rememberNowPlayingColors(track: AudioTrack, useArtworkColors: Boole
         label = "np_accent"
     )
     val onAccent = if (accent.luminance() > 0.5f) Color.Black else Color.White
-    val usingArtworkAccent = useArtworkColors && artworkAccent != null
     // The glow's colour: always the artwork's; failing that the theme's own (Neon's pink, Material You's or
     // the custom colour's primary), else the default pink and cyan. The theme's secondary isn't used: in a
     // generated palette it's a muted grey, which turned the strongest part of the glow colourless.

@@ -74,6 +74,6 @@ internal class StallWatchdog(
 
     private companion object {
         const val STALL_THRESHOLD_MS = 1_300L
-        const val TAG = "VaporwaveDebug"
+        const val TAG = "VaporwavePlayback"
     }
 }
