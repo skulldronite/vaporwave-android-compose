@@ -9,18 +9,15 @@ import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.runtime.getValue
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.toColorInt
 import androidx.core.view.WindowCompat
 import com.vui.vaporwave.data.takeReadAccess
 import com.vui.vaporwave.model.ThemeMode
 import com.vui.vaporwave.ui.MusicViewModel
-import com.vui.vaporwave.ui.app.AppRoot
-import com.vui.vaporwave.ui.app.MainApp
+import com.vui.vaporwave.ui.app.setVaporwaveContent
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MusicViewModel by viewModels()
@@ -48,14 +45,11 @@ class MainActivity : ComponentActivity() {
         // An external file is opened once: a restored activity still carries the intent that started it.
         if (savedInstanceState == null) handleIncomingIntent(intent)
 
-        setContent {
-            AppRoot(
-                theme = viewModel.theme,
-                onDarkThemeChange = ::applySystemBarAppearance,
-            ) {
-                MainApp(viewModel = viewModel, onOpenSystemEqualizer = ::openSystemEqualizer)
-            }
-        }
+        setVaporwaveContent(
+            viewModel = viewModel,
+            onDarkThemeChange = ::applySystemBarAppearance,
+            onOpenSystemEqualizer = ::openSystemEqualizer,
+        )
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

@@ -22,6 +22,7 @@ plugins {
     id("jvm-toolchains")
     alias(libs.plugins.dependency.analysis)
     alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.android.library) apply false
     alias(libs.plugins.compose.compiler) apply false
     alias(libs.plugins.detekt)
 }
@@ -51,6 +52,8 @@ val ktlintLauncher =
         languageVersion.set(JavaLanguageVersion.of(17))
     }
 
+val sourceRoots = listOf("app", "core", "model", "ui").map { "$it/src" }
+
 fun registerKtlint(
     name: String,
     vararg options: String,
@@ -60,7 +63,8 @@ fun registerKtlint(
     // ktlint's embedded compiler still calls sun.misc.Unsafe, which JDK 24+ deprecates: run it on the app's toolchain.
     javaLauncher.set(ktlintLauncher)
     mainClass.set("io.github.ktlint.core.Main")
-    args(*options, "app/src/**/*.kt", "*.gradle.kts", "app/*.gradle.kts", "!third_party/**", "!**/build/**")
+    args(*options, *sourceRoots.map { "$it/**/*.kt" }.toTypedArray())
+    args("*.gradle.kts", "*/*.gradle.kts", "!third_party/**", "!**/build/**")
 }
 
 val ktlintCheck = registerKtlint("ktlintCheck")
@@ -71,9 +75,11 @@ tasks.register("spotlessCheck") { dependsOn(ktlintCheck) }
 tasks.register("spotlessApply") { dependsOn(ktlintFormat) }
 detekt {
     source.setFrom(
-        fileTree("app/src") {
-            include("**/*.kt")
-            exclude("**/third_party/**")
+        sourceRoots.map { root ->
+            fileTree(root) {
+                include("**/*.kt")
+                exclude("**/third_party/**")
+            }
         },
     )
     buildUponDefaultConfig = true
@@ -98,10 +104,14 @@ val checkFileLength =
         description = "Fails if a source file is longer than 300 lines (aim for 150-250)."
         val maxLines = 300
         val sources =
-            fileTree("app/src") {
-                include("**/*.kt", "**/*.java", "**/*.cpp", "**/*.c", "**/*.h")
-                exclude("**/third_party/**")
-            }
+            files(
+                sourceRoots.map { root ->
+                    fileTree(root) {
+                        include("**/*.kt", "**/*.java", "**/*.cpp", "**/*.c", "**/*.h")
+                        exclude("**/third_party/**")
+                    }
+                },
+            ).asFileTree
         inputs.files(sources)
         doLast {
             val tooLong =

@@ -24,6 +24,8 @@ media3 = "1.11.2"
 coil = "3.7.0"
 androidxProfileinstaller = "1.4.1"
 oboe = "1.11.2"
+# Builds the native engine in :core and strips the native libraries in :app.
+ndk = "30.0.16248370"
 androidxAnnotation = "1.11.0"
 androidxAnnotationExperimental = "1.6.0"
 androidxTestMonitor = "1.8.0"
@@ -94,4 +96,5 @@ okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 dependency-analysis = { id = "com.autonomousapps.dependency-analysis", version.ref = "dependencyAnalysis" }
 detekt = { id = "dev.detekt", version.ref = "detekt" }
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
+android-library = { id = "com.android.library", version.ref = "androidGradlePlugin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

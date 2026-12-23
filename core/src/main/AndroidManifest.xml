@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Audio permissions on every supported Android version (API 29 and up) -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- android.media.audiofx.Equalizer (in-app equalizer) can require this on some OS
+         versions/OEM audio stacks, particularly for the capabilities-only query instance
+         attached to session 0 (EffectsScreen's EqualizerCard) rather than a real playback
+         session. It's a normal (install-time, non-dangerous) permission, no runtime prompt. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <application>
+
+        <!-- Media3 Background Playback Service -->
+        <!-- Exported so system media controllers (system UI, Bluetooth, assistants) can bind to the
+             session. MEDIA_CONTENT_CONTROL is held only by system and privileged apps; this app's own
+             components need no permission to reach their own service. -->
+        <service
+            android:name="com.vui.vaporwave.service.VaporwavePlaybackService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="true"
+            android:permission="android.permission.MEDIA_CONTENT_CONTROL">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </service>
+
+        <!-- Media3's own receiver: routes a media button press to the playback service, which is what
+             lets a headset or notification play press bring the saved queue back after the app was
+             closed. It only forwards MEDIA_BUTTON broadcasts to the session. -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>
