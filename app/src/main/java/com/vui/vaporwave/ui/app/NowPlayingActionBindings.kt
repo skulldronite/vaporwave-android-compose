@@ -5,10 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import com.vui.vaporwave.model.AppDestination
 import com.vui.vaporwave.model.AudioTrack
+import com.vui.vaporwave.model.LibraryDetail
 import com.vui.vaporwave.model.UNKNOWN_GENRE
-import com.vui.vaporwave.ui.AppDestination
-import com.vui.vaporwave.ui.LibraryDetail
 import com.vui.vaporwave.ui.components.nowplaying.NowPlayingActions
 import com.vui.vaporwave.ui.playback.PlaybackEffects
 import com.vui.vaporwave.ui.playback.PlaybackStatus

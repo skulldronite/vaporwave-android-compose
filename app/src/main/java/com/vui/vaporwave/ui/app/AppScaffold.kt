@@ -16,7 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vui.vaporwave.ui.AppDestination
+import com.vui.vaporwave.model.AppDestination
 import com.vui.vaporwave.ui.components.REACHABILITY_MAX_PULL
 import com.vui.vaporwave.ui.components.VaporwaveTopBar
 import com.vui.vaporwave.ui.components.pullHeight

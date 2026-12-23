@@ -6,10 +6,10 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.SessionCommand
-import com.vui.vaporwave.VaporwaveApplication
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.QueueEntry
 import com.vui.vaporwave.service.PlaybackCommands
+import com.vui.vaporwave.service.PlaybackHost
 import com.vui.vaporwave.ui.state.LibraryState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -220,7 +220,7 @@ class QueueController(
         // handing anything to the controller, rather than leaving Media3 to discover it needs
         // this bitmap only once it's already building the notification -- see
         // ContentUriBitmapLoader for why that gap matters on slower OEM MediaProvider stacks.
-        (application as VaporwaveApplication).notificationBitmapLoader.prewarm(track.artworkUri)
+        (application as PlaybackHost).notificationBitmapLoader.prewarm(track.artworkUri)
 
         // A MediaItem (and its Bundle) per track is real work for a whole library, so it is built off
         // the main thread; a newer request replaces one that is still being built.

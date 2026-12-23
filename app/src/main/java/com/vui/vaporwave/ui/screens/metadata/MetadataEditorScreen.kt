@@ -36,8 +36,8 @@ import androidx.compose.ui.unit.dp
 import com.vui.vaporwave.data.tagging.AudioTagWriter
 import com.vui.vaporwave.data.tagging.MetadataFields
 import com.vui.vaporwave.model.ExtendedTrackMetadata
-import com.vui.vaporwave.ui.MetadataEditTarget
-import com.vui.vaporwave.ui.MetadataSaveState
+import com.vui.vaporwave.model.MetadataEditTarget
+import com.vui.vaporwave.model.MetadataSaveState
 import com.vui.vaporwave.ui.components.ImageCropperDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

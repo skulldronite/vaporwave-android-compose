@@ -45,8 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vui.vaporwave.ui.AppDestination
-import com.vui.vaporwave.ui.LibraryTab
+import com.vui.vaporwave.model.AppDestination
+import com.vui.vaporwave.model.LibraryTab
 import com.vui.vaporwave.ui.rememberIsLandscape
 import kotlin.math.roundToInt
 

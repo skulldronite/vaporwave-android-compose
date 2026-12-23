@@ -1,7 +1,7 @@
 package com.vui.vaporwave.ui.app
 
-import com.vui.vaporwave.ui.AppDestination
-import com.vui.vaporwave.ui.LibraryTab
+import com.vui.vaporwave.model.AppDestination
+import com.vui.vaporwave.model.LibraryTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

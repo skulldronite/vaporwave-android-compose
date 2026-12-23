@@ -8,9 +8,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vui.vaporwave.model.LibraryDetail
 import com.vui.vaporwave.model.artistKey
 import com.vui.vaporwave.model.formatDuration
-import com.vui.vaporwave.ui.LibraryDetail
 import com.vui.vaporwave.ui.playback.PlaybackStatus
 import com.vui.vaporwave.ui.playback.QueueController
 import com.vui.vaporwave.ui.playback.TransportControls

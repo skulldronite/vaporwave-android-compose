@@ -1,4 +1,4 @@
-package com.vui.vaporwave.ui
+package com.vui.vaporwave.model
 
 enum class LibraryTab(
     val label: String,

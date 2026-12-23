@@ -9,9 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vui.vaporwave.model.AppDestination
 import com.vui.vaporwave.model.AudioTrack
-import com.vui.vaporwave.ui.AppDestination
-import com.vui.vaporwave.ui.LibraryDetail
+import com.vui.vaporwave.model.LibraryDetail
 import com.vui.vaporwave.ui.state.NavigationState
 
 /**

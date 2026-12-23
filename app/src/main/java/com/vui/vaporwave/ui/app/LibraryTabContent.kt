@@ -8,8 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vui.vaporwave.ui.LibraryDetail
-import com.vui.vaporwave.ui.LibraryTab
+import com.vui.vaporwave.model.LibraryDetail
+import com.vui.vaporwave.model.LibraryTab
 import com.vui.vaporwave.ui.playback.PlaybackStatus
 import com.vui.vaporwave.ui.playback.QueueController
 import com.vui.vaporwave.ui.playback.TransportControls

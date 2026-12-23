@@ -11,7 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import com.vui.vaporwave.ui.LibraryTab
+import com.vui.vaporwave.model.LibraryTab
 import com.vui.vaporwave.ui.components.ReachabilityPullBox
 import com.vui.vaporwave.ui.rememberIsLandscape
 

@@ -3,7 +3,7 @@ package com.vui.vaporwave.ui.state
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.data.prefs.LibraryPreferences
 import com.vui.vaporwave.data.prefs.ThemePreferences
-import com.vui.vaporwave.ui.LibraryDetail
+import com.vui.vaporwave.model.LibraryDetail
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

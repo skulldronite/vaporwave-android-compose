@@ -1,5 +1,7 @@
 package com.vui.vaporwave.ui
 
+import com.vui.vaporwave.model.MetadataSaveState
+import com.vui.vaporwave.model.metadataSaveOutcome
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

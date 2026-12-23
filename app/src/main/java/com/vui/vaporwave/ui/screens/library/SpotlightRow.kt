@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.vui.vaporwave.model.AudioTrack
-import com.vui.vaporwave.ui.SpotlightCategory
+import com.vui.vaporwave.model.SpotlightCategory
 import com.vui.vaporwave.ui.components.rememberArtworkRequest
 
 // A portrait tile is about a third of the screen wide; artwork is decoded at this size.

@@ -18,7 +18,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vui.vaporwave.ui.AppDestination
+import com.vui.vaporwave.model.AppDestination
 import com.vui.vaporwave.ui.components.ReachabilityPullBox
 import com.vui.vaporwave.ui.rememberIsLandscape
 import com.vui.vaporwave.ui.state.NavigationState

@@ -2,8 +2,8 @@ package com.vui.vaporwave.ui.screens.metadata
 
 import android.graphics.Bitmap
 import com.vui.vaporwave.model.ExtendedTrackMetadata
+import com.vui.vaporwave.model.MetadataEditTarget
 import com.vui.vaporwave.model.track
-import com.vui.vaporwave.ui.MetadataEditTarget
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException

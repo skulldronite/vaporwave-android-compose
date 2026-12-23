@@ -21,8 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.Playlist
+import com.vui.vaporwave.model.SpotlightCategory
 import com.vui.vaporwave.model.sortedByName
-import com.vui.vaporwave.ui.SpotlightCategory
 import com.vui.vaporwave.ui.components.DeletePlaylistDialog
 import com.vui.vaporwave.ui.components.RenamePlaylistDialog
 import com.vui.vaporwave.ui.rememberIsLandscape

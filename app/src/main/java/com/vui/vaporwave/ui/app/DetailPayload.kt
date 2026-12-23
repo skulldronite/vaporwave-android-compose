@@ -15,12 +15,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vui.vaporwave.model.AlbumSummary
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.GenreSummary
+import com.vui.vaporwave.model.LibraryDetail
+import com.vui.vaporwave.model.MetadataEditTarget
 import com.vui.vaporwave.model.Playlist
+import com.vui.vaporwave.model.SpotlightCategory
 import com.vui.vaporwave.model.formatDuration
 import com.vui.vaporwave.model.isInGenre
-import com.vui.vaporwave.ui.LibraryDetail
-import com.vui.vaporwave.ui.MetadataEditTarget
-import com.vui.vaporwave.ui.SpotlightCategory
 import com.vui.vaporwave.ui.playback.PlaybackStatus
 import com.vui.vaporwave.ui.playback.QueueController
 import com.vui.vaporwave.ui.playback.TransportControls

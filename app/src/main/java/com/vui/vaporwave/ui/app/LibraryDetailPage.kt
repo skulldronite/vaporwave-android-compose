@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
-import com.vui.vaporwave.ui.LibraryDetail
+import com.vui.vaporwave.model.LibraryDetail
 import com.vui.vaporwave.ui.playback.PlaybackStatus
 import com.vui.vaporwave.ui.playback.QueueController
 import com.vui.vaporwave.ui.playback.TransportControls

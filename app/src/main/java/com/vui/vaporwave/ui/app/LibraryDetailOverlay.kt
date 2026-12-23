@@ -25,7 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vui.vaporwave.ui.LibraryDetail
+import com.vui.vaporwave.model.LibraryDetail
 import com.vui.vaporwave.ui.playback.PlaybackStatus
 import com.vui.vaporwave.ui.playback.QueueController
 import com.vui.vaporwave.ui.playback.TransportControls

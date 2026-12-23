@@ -1,7 +1,7 @@
 package com.vui.vaporwave.ui.state
 
 import com.vui.vaporwave.model.AudioTrack
-import com.vui.vaporwave.ui.LibraryDetail
+import com.vui.vaporwave.model.LibraryDetail
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

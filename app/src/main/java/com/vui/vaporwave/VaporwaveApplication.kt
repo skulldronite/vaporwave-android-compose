@@ -1,6 +1,7 @@
 package com.vui.vaporwave
 
 import android.app.Application
+import android.content.Intent
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -8,6 +9,7 @@ import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
 import com.vui.vaporwave.service.ContentUriBitmapLoader
+import com.vui.vaporwave.service.PlaybackHost
 
 private const val THUMBNAIL_DISK_CACHE_BYTES = 250L * 1024 * 1024
 
@@ -19,12 +21,18 @@ private const val THUMBNAIL_DISK_CACHE_BYTES = 250L * 1024 * 1024
  */
 class VaporwaveApplication :
     Application(),
+    PlaybackHost,
     SingletonImageLoader.Factory {
     // Shared (not one-per-consumer) so a prewarm kicked off from QueueController (a track tap, a
     // shuffle pick) and the actual load VaporwavePlaybackService's MediaSession triggers for the
     // system notification hit the same cache -- otherwise the prewarm would just populate a
     // cache nothing else ever reads from.
-    val notificationBitmapLoader: ContentUriBitmapLoader by lazy { ContentUriBitmapLoader(this) }
+    override val notificationBitmapLoader: ContentUriBitmapLoader by lazy { ContentUriBitmapLoader(this) }
+
+    override fun playerIntent(): Intent =
+        Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
 
     override fun onCreate() {
         super.onCreate()

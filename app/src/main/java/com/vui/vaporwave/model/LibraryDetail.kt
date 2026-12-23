@@ -1,4 +1,4 @@
-package com.vui.vaporwave.ui
+package com.vui.vaporwave.model
 
 import android.net.Uri
 import androidx.compose.runtime.Immutable

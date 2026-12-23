@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
 import com.vui.vaporwave.data.tagging.MetadataFields
 import com.vui.vaporwave.encodeJpeg
 import com.vui.vaporwave.model.ExtendedTrackMetadata
-import com.vui.vaporwave.ui.MetadataEditTarget
+import com.vui.vaporwave.model.MetadataEditTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

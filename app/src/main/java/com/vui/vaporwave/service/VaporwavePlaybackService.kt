@@ -13,8 +13,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
-import com.vui.vaporwave.MainActivity
-import com.vui.vaporwave.VaporwaveApplication
 import com.vui.vaporwave.service.engine.EnginePlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,18 +98,15 @@ class VaporwavePlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        bitmapLoader = (application as VaporwaveApplication).notificationBitmapLoader
+        val host = application as PlaybackHost
+        bitmapLoader = host.notificationBitmapLoader
         val enginePlayer = EnginePlayer(this).also { it.addListener(playerListener) }
         player = enginePlayer
-        val activityIntent =
-            Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-            }
         val activity =
             PendingIntent.getActivity(
                 this,
                 0,
-                activityIntent,
+                host.playerIntent(),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         mediaSession =

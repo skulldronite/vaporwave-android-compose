@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vui.vaporwave.ui.AppDestination
+import com.vui.vaporwave.model.AppDestination
 import com.vui.vaporwave.ui.MusicViewModel
 import com.vui.vaporwave.ui.state.MetadataEditing
 import com.vui.vaporwave.ui.state.NavigationState

@@ -1,10 +1,10 @@
 package com.vui.vaporwave.ui.state
 
 import com.vui.vaporwave.data.MusicRepository
+import com.vui.vaporwave.model.AppDestination
 import com.vui.vaporwave.model.AudioTrack
-import com.vui.vaporwave.ui.AppDestination
-import com.vui.vaporwave.ui.LibraryDetail
-import com.vui.vaporwave.ui.LibraryTab
+import com.vui.vaporwave.model.LibraryDetail
+import com.vui.vaporwave.model.LibraryTab
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay

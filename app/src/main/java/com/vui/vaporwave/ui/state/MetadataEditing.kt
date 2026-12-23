@@ -12,9 +12,9 @@ import com.vui.vaporwave.data.tagging.TagSaveResult
 import com.vui.vaporwave.data.tagging.forAlbumTrack
 import com.vui.vaporwave.mediaAccess
 import com.vui.vaporwave.model.AudioTrack
-import com.vui.vaporwave.ui.MetadataEditTarget
-import com.vui.vaporwave.ui.MetadataSaveState
-import com.vui.vaporwave.ui.metadataSaveOutcome
+import com.vui.vaporwave.model.MetadataEditTarget
+import com.vui.vaporwave.model.MetadataSaveState
+import com.vui.vaporwave.model.metadataSaveOutcome
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow

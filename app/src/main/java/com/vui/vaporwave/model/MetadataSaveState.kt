@@ -1,4 +1,4 @@
-package com.vui.vaporwave.ui
+package com.vui.vaporwave.model
 
 /** Progress of writing edited tags back to the audio files. */
 sealed class MetadataSaveState {

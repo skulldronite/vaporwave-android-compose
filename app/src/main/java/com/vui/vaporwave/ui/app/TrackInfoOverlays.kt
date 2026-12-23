@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.ExtendedTrackMetadata
-import com.vui.vaporwave.ui.MetadataEditTarget
+import com.vui.vaporwave.model.MetadataEditTarget
 import com.vui.vaporwave.ui.screens.TrackDetailsScreen
 import com.vui.vaporwave.ui.state.MetadataEditing
 import com.vui.vaporwave.ui.state.NavigationState

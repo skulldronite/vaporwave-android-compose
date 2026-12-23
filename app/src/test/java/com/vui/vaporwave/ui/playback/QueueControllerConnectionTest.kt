@@ -1,9 +1,10 @@
 package com.vui.vaporwave.ui.playback
 
+import android.app.Application
 import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
-import com.vui.vaporwave.VaporwaveApplication
 import com.vui.vaporwave.model.track
+import com.vui.vaporwave.service.PlaybackHost
 import com.vui.vaporwave.ui.state.LibraryState
 import io.mockk.every
 import io.mockk.mockk
@@ -19,8 +20,8 @@ class QueueControllerConnectionTest {
     @Test
     fun anOldQueueBuildCannotMutateTheControllerAfterAReconnect() =
         runTest {
-            val application = mockk<VaporwaveApplication>()
-            every { application.notificationBitmapLoader } returns mockk(relaxed = true)
+            val application = mockk<Application>(moreInterfaces = arrayOf(PlaybackHost::class))
+            every { (application as PlaybackHost).notificationBitmapLoader } returns mockk(relaxed = true)
             val oldController = mockk<MediaController>(relaxed = true)
             every { oldController.isConnected } returns true
             var currentController = oldController

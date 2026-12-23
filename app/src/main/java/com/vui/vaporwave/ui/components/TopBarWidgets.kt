@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.vui.vaporwave.ui.LibraryTab
+import com.vui.vaporwave.model.LibraryTab
 
 /**
  * A gently pulsing bidirectional-arrows icon shown next to the section title to hint
