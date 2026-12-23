@@ -39,7 +39,6 @@ kotlin {
 // Keep stability decisions reviewable and generate evidence on every build.
 composeCompiler {
     stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose-stability.conf"))
-    reportsDestination = layout.buildDirectory.dir("compose_compiler/reports")
     metricsDestination = layout.buildDirectory.dir("compose_compiler/metrics")
 }
 

@@ -136,3 +136,50 @@ subprojects {
         mustRunAfter(ktlintFormat)
     }
 }
+
+// Compose stability is locked: an unstable class, an unstable input or a restartable composable that cannot be skipped
+// fails the build. The reports come from the release compile only, because the other variants would overwrite them.
+subprojects {
+    pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") {
+        val reports = layout.buildDirectory.dir("compose_compiler/release_reports")
+        val moduleName = project.name
+        val checkComposeStability =
+            tasks.register("checkComposeStability") {
+                group = "verification"
+                description = "Fails if the Compose compiler found anything unstable or unskippable."
+                dependsOn("compileReleaseKotlin")
+                inputs.dir(reports)
+                doLast {
+                    val directory = reports.get().asFile
+                    val classes = directory.resolve("$moduleName-classes.txt")
+                    val composables = directory.resolve("$moduleName-composables.txt")
+                    check(classes.isFile && composables.isFile) { "No Compose reports in $directory" }
+                    val problems = mutableListOf<String>()
+                    problems += classes.readLines().filter { it.startsWith("unstable class ") }
+                    var function = ""
+                    composables.forEachLine { line ->
+                        if ("fun " in line) function = line.substringAfter("fun ").substringBefore('(')
+                        if ("restartable " in line && "fun " in line && "skippable " !in line) {
+                            problems += "restartable but not skippable: $function"
+                        }
+                        if (line.trimStart().startsWith("unstable ")) {
+                            problems += "unstable input of $function: ${line.trim()}"
+                        }
+                    }
+                    check(problems.isEmpty()) { problems.joinToString("\n", "Compose stability regressed:\n") }
+                }
+            }
+        tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEach {
+            if (name == "compileReleaseKotlin") {
+                outputs.dir(reports).withPropertyName("composeStabilityReports")
+                compilerOptions.freeCompilerArgs.addAll(
+                    "-P",
+                    "plugin:androidx.compose.compiler.plugins.kotlin:reportsDestination=" +
+                        reports.get().asFile.absolutePath,
+                )
+                finalizedBy(checkComposeStability)
+            }
+        }
+        tasks.matching { it.name == "lint" }.configureEach { dependsOn(checkComposeStability) }
+    }
+}
