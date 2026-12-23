@@ -1,0 +1,9 @@
+# Only the project's own limits; every other rule keeps Detekt's default.
+complexity:
+  LargeClass:
+    allowedLines: 300
+# MaxLineLength already defaults to the required 120.
+# Unit @Composable functions are PascalCase (Android and Kotlin conventions); compose-rules checks their names.
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']

@@ -1,21 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-
-    <!-- Audio permissions across Android 10 (API 29) to Android 16 (API 36) -->
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- android.media.audiofx.Equalizer (in-app equalizer) can require this on some OS
-         versions/OEM audio stacks, particularly for the capabilities-only query instance
-         attached to session 0 (EffectsScreen's EqualizerCard) rather than a real playback
-         session. It's a normal (install-time, non-dangerous) permission, no runtime prompt. -->
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
         android:name=".VaporwaveApplication"
@@ -30,8 +14,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="unspecified"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|fontScale|density|locale|layoutDirection">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -47,17 +30,6 @@
                 <data android:scheme="file" />
             </intent-filter>
         </activity>
-
-        <!-- Media3 Background Playback Service -->
-        <service
-            android:name=".service.VaporwavePlaybackService"
-            android:foregroundServiceType="mediaPlayback"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
-                <action android:name="android.intent.action.MEDIA_BUTTON" />
-            </intent-filter>
-        </service>
 
     </application>
 

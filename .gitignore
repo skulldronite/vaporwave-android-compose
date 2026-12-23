@@ -13,3 +13,11 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Signing keys
+*.jks
+*.keystore
+keystore.properties
+
+# Kotlin compiler session files
+.kotlin/

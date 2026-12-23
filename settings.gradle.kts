@@ -31,3 +31,6 @@ plugins {
 
 rootProject.name = "Vaporwave"
 include(":app")
+include(":core")
+include(":model")
+include(":ui")

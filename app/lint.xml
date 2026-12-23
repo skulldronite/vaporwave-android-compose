@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Vendored code is never linted. -->
+    <issue id="all">
+        <ignore regexp="third_party" />
+    </issue>
+</lint>

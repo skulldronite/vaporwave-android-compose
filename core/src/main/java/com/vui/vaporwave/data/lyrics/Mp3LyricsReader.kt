@@ -1,0 +1,147 @@
+package com.vui.vaporwave.data.lyrics
+
+import com.vui.vaporwave.data.tagging.ByteIo
+import com.vui.vaporwave.data.tagging.Id3Reader
+import com.vui.vaporwave.data.tagging.Id3Sync
+
+/**
+ * Reads the first `USLT` (unsynchronised lyrics/text transcription) frame from an ID3v2 tag.
+ *
+ * The common case -- an ID3v2.3 or v2.4 tag that is not unsynchronised -- is read by walking the
+ * frame headers with seeks, so only the lyrics frame is read and never the cover art, which is
+ * often the bulk of a tag. This runs on every track change. Tags that cannot be walked that way
+ * (whole-tag unsynchronisation, ID3v2.2) are read whole and parsed by [Id3Reader].
+ */
+object Mp3LyricsReader {
+    private const val HEADER_BYTES = 10
+    private const val VERSION_23 = 3
+    private const val VERSION_24 = 4
+    private const val VERSION_OFFSET = 3
+    private const val FLAGS_OFFSET = 5
+    private const val TAG_SIZE_OFFSET = 6
+    private const val FRAME_ID_BYTES = 4
+    private const val FRAME_FLAGS_OFFSET = 9
+    private const val BYTE_MASK = 0xFF
+    private const val FLAG_EXTENDED_HEADER = 0x40
+    private const val LYRICS_FRAME = "USLT"
+
+    // No real lyrics text is anywhere near this large; a bigger frame means a corrupt tag.
+    private const val MAX_LYRICS_FRAME_BYTES = 1024 * 1024
+
+    internal fun read(source: LyricsSource): String? {
+        val header = source.read(0, HEADER_BYTES)?.takeIf { it.size == HEADER_BYTES }
+        val tagLength = header?.let { Id3Reader.tagLength(it) }
+        return if (header == null || tagLength == null) null else readTag(source, header, tagLength)
+    }
+
+    private fun readTag(
+        source: LyricsSource,
+        header: ByteArray,
+        tagLength: Int,
+    ): String? {
+        val version = header[VERSION_OFFSET].toInt()
+        val flags = header[FLAGS_OFFSET].toInt() and BYTE_MASK
+        return if (version !in VERSION_23..VERSION_24 || (flags and Id3Reader.FLAG_UNSYNC) != 0) {
+            source.read(0, minOf(tagLength, EmbeddedLyricsReader.MAX_TAG_BYTES))?.let { read(it) }
+        } else {
+            readFrames(source, header, version, flags)
+        }
+    }
+
+    private fun readFrames(
+        source: LyricsSource,
+        header: ByteArray,
+        version: Int,
+        flags: Int,
+    ): String? {
+        val tagEnd = minOf((HEADER_BYTES + Id3Sync.unsynchsafe(header, TAG_SIZE_OFFSET)).toLong(), source.size)
+        val first = firstFramePosition(source, version, flags)?.let { readFrame(source, it, tagEnd, version) }
+        return generateSequence(first) { readFrame(source, it.bodyStart + it.size, tagEnd, version) }
+            .filter { it.id == LYRICS_FRAME && it.size <= MAX_LYRICS_FRAME_BYTES }
+            .filter { Id3Reader.canCarryOver(version, it.flags) }
+            .firstNotNullOfOrNull { lyricsOf(source, it, version) }
+    }
+
+    private fun lyricsOf(
+        source: LyricsSource,
+        frame: Frame,
+        version: Int,
+    ): String? =
+        source
+            .read(frame.bodyStart, frame.size)
+            ?.takeIf { it.size == frame.size }
+            ?.let { Id3Reader.frameBody(version, frame.flags, it) }
+            ?.let { UsltText.parse(it) }
+
+    private fun firstFramePosition(
+        source: LyricsSource,
+        version: Int,
+        flags: Int,
+    ): Long? =
+        if ((flags and FLAG_EXTENDED_HEADER) == 0) {
+            HEADER_BYTES.toLong()
+        } else {
+            source
+                .read(HEADER_BYTES.toLong(), Int.SIZE_BYTES)
+                ?.takeIf { it.size == Int.SIZE_BYTES }
+                ?.let { HEADER_BYTES + extendedHeaderSize(it, version) }
+        }
+
+    private fun extendedHeaderSize(
+        field: ByteArray,
+        version: Int,
+    ): Long =
+        if (version == VERSION_24) {
+            Id3Sync.unsynchsafe(field, 0).toLong()
+        } else {
+            ByteIo.readBe32(field, 0).toLong() + Int.SIZE_BYTES
+        }
+
+    private class Frame(
+        val id: String,
+        val size: Int,
+        val flags: Int,
+        val bodyStart: Long,
+    )
+
+    private fun readFrame(
+        source: LyricsSource,
+        position: Long,
+        tagEnd: Long,
+        version: Int,
+    ): Frame? {
+        val fits = position >= 0 && position + HEADER_BYTES <= tagEnd
+        val header = if (fits) source.read(position, HEADER_BYTES) else null
+        return header
+            ?.takeIf { it.size == HEADER_BYTES && it[0].toInt() != 0 }
+            ?.let { frameFrom(it, position + HEADER_BYTES, tagEnd, version) }
+    }
+
+    private fun frameFrom(
+        header: ByteArray,
+        bodyStart: Long,
+        tagEnd: Long,
+        version: Int,
+    ): Frame? {
+        val size =
+            if (version == VERSION_24) {
+                Id3Sync.unsynchsafe(header, FRAME_ID_BYTES)
+            } else {
+                ByteIo.readBe32(header, FRAME_ID_BYTES)
+            }
+        return if (size <= 0 || bodyStart + size > tagEnd) {
+            null
+        } else {
+            Frame(
+                String(header, 0, FRAME_ID_BYTES, Charsets.US_ASCII),
+                size,
+                header[FRAME_FLAGS_OFFSET].toInt() and BYTE_MASK,
+                bodyStart,
+            )
+        }
+    }
+
+    /** The lyrics of a whole ID3v2 tag held in memory. */
+    internal fun read(tag: ByteArray): String? =
+        Id3Reader.read(tag, wanted = setOf(LYRICS_FRAME)).frames.firstNotNullOfOrNull { UsltText.parse(it.body) }
+}
