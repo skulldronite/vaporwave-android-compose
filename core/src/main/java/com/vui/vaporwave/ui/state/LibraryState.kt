@@ -1,5 +1,6 @@
 package com.vui.vaporwave.ui.state
 
+import androidx.compose.runtime.Stable
 import com.vui.vaporwave.model.AlbumSummary
 import com.vui.vaporwave.model.ArtistSummary
 import com.vui.vaporwave.model.AudioTrack
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** The scanned library and every list derived from it. */
+@Stable
 class LibraryState(
     scope: CoroutineScope,
     debouncedSearchQuery: Flow<String>,
@@ -122,7 +124,8 @@ class LibraryState(
     // Kept in lockstep with every _allTracks.value write (see setAllTracks) so
     // onMediaItemTransition can resolve the playing track by stable numeric id in O(1)
     // instead of linear-scanning and string-comparing content URIs.
-    var trackById: Map<Long, AudioTrack> = emptyMap()
+    internal var trackById: Map<Long, AudioTrack> = emptyMap()
+        private set
 
     // Files opened via openAndPlayUri (SAF picker / "Open with") deliberately never go into
     // _allTracks -- unlike the scanned MediaStore library, they're not something the user chose
@@ -131,7 +134,7 @@ class LibraryState(
     // onMediaItemTransition needs so those files are still resolvable by id once playing (a
     // "Recently Opened Audio" re-open, or a skip landing back on one), same as trackById above
     // does for the real library.
-    val externalTrackById = mutableMapOf<Long, AudioTrack>()
+    internal val externalTrackById = mutableMapOf<Long, AudioTrack>()
 
     private val _isScanning = MutableStateFlow(false)
 

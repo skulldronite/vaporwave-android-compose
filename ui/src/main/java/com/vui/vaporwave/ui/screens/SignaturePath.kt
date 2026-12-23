@@ -6,16 +6,24 @@ import android.graphics.Path
 import android.graphics.PathMeasure
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.compose.runtime.Immutable
 
 /** The traced outline of the word, fitted and centred in its canvas, with each letter's length measured up front. */
+@Immutable
 internal class SignaturePath(
-    val path: Path,
-    val contourLengths: List<Float>,
+    private val path: Path,
+    private val contourLengths: List<Float>,
     val totalLength: Float,
     /** The canvas size this was fitted to; used to rescale if the canvas later changes size. */
     val width: Float,
     val height: Float,
-)
+) {
+    /** Points [measure] at the outline, which it only reads. */
+    fun measureWith(measure: PathMeasure) = measure.setPath(path, false)
+
+    /** The length of the contour at [index], or null past the last measured one. */
+    fun contourLength(index: Int): Float? = contourLengths.getOrNull(index)
+}
 
 private const val CAPITAL_SCALE = 1.05f
 private const val TILT_DEGREES = -15f

@@ -2,6 +2,7 @@ package com.vui.vaporwave.ui.playback
 
 import android.app.Application
 import android.os.Bundle
+import androidx.compose.runtime.Stable
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -30,6 +31,7 @@ private const val QUEUE_LOAD_POLL_MS = 20L
  * The playback queue: building it from a list of tracks, mirroring the player's own queue for the
  * UI, and the "Add to Queue" and reorder operations (which the service carries out).
  */
+@Stable
 class QueueController(
     private val application: Application,
     private val scope: CoroutineScope,

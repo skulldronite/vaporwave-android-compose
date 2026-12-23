@@ -1,6 +1,7 @@
 package com.vui.vaporwave.ui.playback
 
 import android.os.Bundle
+import androidx.compose.runtime.Stable
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.session.SessionCommand
 import com.vui.vaporwave.data.MusicRepository
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 private const val PARAMETER_APPLY_DELAY_MS = 20L
 
 /** Sound sculpting: playback speed and pitch, and the equalizer. */
+@Stable
 class PlaybackEffects(
     private val scope: CoroutineScope,
     private val repository: MusicRepository,

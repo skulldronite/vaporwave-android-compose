@@ -1,5 +1,6 @@
 package com.vui.vaporwave.ui.state
 
+import androidx.compose.runtime.Stable
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.model.AppDestination
 import com.vui.vaporwave.model.AudioTrack
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 
 /** Where the user is: destination, library tab, overlays, search and the detail stack. */
+@Stable
 class NavigationState(
     private val scope: CoroutineScope,
     private val repository: MusicRepository,

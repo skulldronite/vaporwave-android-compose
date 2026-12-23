@@ -1,6 +1,7 @@
 package com.vui.vaporwave.ui.state
 
 import android.net.Uri
+import androidx.compose.runtime.Stable
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.PlayStat
@@ -27,6 +28,7 @@ private const val MAX_RECENT_FILES = 20
  * [onRecentFilesDropped] hears about opened files that left the recent list (removed, or pushed off
  * the end), so the access granted to them can be given back.
  */
+@Stable
 class UserData(
     private val scope: CoroutineScope,
     private val repository: MusicRepository,

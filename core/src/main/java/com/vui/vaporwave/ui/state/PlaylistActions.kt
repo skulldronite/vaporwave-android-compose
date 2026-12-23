@@ -1,5 +1,6 @@
 package com.vui.vaporwave.ui.state
 
+import androidx.compose.runtime.Stable
 import com.vui.vaporwave.data.prefs.LibraryPreferences
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.Playlist
@@ -8,6 +9,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 
 /** Applies playlist edits after loading and persists them in the same order as other user data. */
+@Stable
 class PlaylistActions internal constructor(
     private val playlists: MutableStateFlow<List<Playlist>>,
     private val pickerTarget: MutableStateFlow<AudioTrack?>,

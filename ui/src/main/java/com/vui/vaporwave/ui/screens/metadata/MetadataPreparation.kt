@@ -1,20 +1,8 @@
 package com.vui.vaporwave.ui.screens.metadata
 
-import com.vui.vaporwave.data.tagging.MetadataFields
+import com.vui.vaporwave.data.tagging.MetadataPreparation
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
-
-/** Preparing artwork must finish successfully before a metadata write or permission request begins. */
-internal sealed interface MetadataPreparation {
-    data class Ready(
-        val fields: MetadataFields,
-    ) : MetadataPreparation
-
-    data class Failed(
-        val message: String,
-        val cause: Throwable,
-    ) : MetadataPreparation
-}
 
 internal suspend fun MetadataFormState.prepareForSave(): MetadataPreparation =
     try {

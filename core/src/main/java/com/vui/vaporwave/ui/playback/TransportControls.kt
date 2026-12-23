@@ -1,5 +1,6 @@
 package com.vui.vaporwave.ui.playback
 
+import androidx.compose.runtime.Stable
 import androidx.media3.common.Player
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.data.prefs.PlaybackSettings
@@ -8,6 +9,7 @@ import com.vui.vaporwave.ui.state.SerialWriter
 import kotlinx.coroutines.CoroutineScope
 
 /** Play / pause, seeking, skipping and the repeat and shuffle modes. */
+@Stable
 class TransportControls(
     scope: CoroutineScope,
     private val player: PlayerConnection,

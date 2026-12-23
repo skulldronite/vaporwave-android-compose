@@ -71,6 +71,7 @@ dependencies {
     api(libs.androidx.activity)
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.annotation.experimental)
+    implementation(libs.androidx.compose.runtime.annotation)
     implementation(libs.androidx.core)
     api(libs.androidx.lifecycle.viewmodel)
     api(libs.androidx.media3.common)

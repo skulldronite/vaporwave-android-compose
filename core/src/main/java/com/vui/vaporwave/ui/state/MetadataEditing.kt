@@ -5,6 +5,7 @@ import android.content.IntentSender
 import android.os.Build
 import android.provider.MediaStore
 import androidx.activity.result.IntentSenderRequest
+import androidx.compose.runtime.Stable
 import com.vui.vaporwave.ArtworkCache
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.data.tagging.MetadataFields
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Metadata editing and the write-consent flow scoped storage requires. */
+@Stable
 class MetadataEditing(
     private val application: Application,
     private val scope: CoroutineScope,

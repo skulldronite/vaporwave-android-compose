@@ -1,6 +1,7 @@
 package com.vui.vaporwave.ui.playback
 
 import android.net.Uri
+import androidx.compose.runtime.Stable
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.LyricsResult
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** The lyrics for whatever is playing, and the folder grant used to find sibling .lrc files. */
+@Stable
 class LyricsState(
     private val scope: CoroutineScope,
     private val repository: MusicRepository,

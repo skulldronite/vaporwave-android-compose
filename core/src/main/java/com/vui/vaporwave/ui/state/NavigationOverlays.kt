@@ -1,5 +1,6 @@
 package com.vui.vaporwave.ui.state
 
+import androidx.compose.runtime.Stable
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.LibraryDetail
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -8,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /** The detail back stack and track-details target, independent of destination/search navigation. */
+@Stable
 class NavigationOverlays {
     private val _libraryDetailStack = MutableStateFlow<List<LibraryDetail>>(emptyList())
     val libraryDetailStack: StateFlow<List<LibraryDetail>> = _libraryDetailStack.asStateFlow()

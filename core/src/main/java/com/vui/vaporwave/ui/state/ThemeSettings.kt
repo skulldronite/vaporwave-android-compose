@@ -1,5 +1,6 @@
 package com.vui.vaporwave.ui.state
 
+import androidx.compose.runtime.Stable
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.model.CustomThemeSettings
 import com.vui.vaporwave.model.MAX_RECENT_COLOURS
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 /** Appearance and start-up settings, with their persistence. */
+@Stable
 class ThemeSettings(
     scope: CoroutineScope,
     private val repository: MusicRepository,

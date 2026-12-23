@@ -2,6 +2,7 @@ package com.vui.vaporwave.ui.screens
 
 import android.graphics.Path
 import android.graphics.PathMeasure
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -20,6 +21,7 @@ import kotlin.math.min
 private val GlowLayers = listOf(36.dp to 0.05f, 26.dp to 0.09f, 18.dp to 0.16f, 11.dp to 0.26f)
 
 /** Owns the reusable drawing buffers for the splash; drawing reads animation state only once per frame. */
+@Stable
 internal class SignatureReveal {
     private val revealed = Path()
     private val revealedPath = revealed.asComposePath()
@@ -39,11 +41,11 @@ internal class SignatureReveal {
         // Walk each letter's contour in order, taking it whole once the reveal has passed it and
         // stopping mid-letter on the one being traced -- it reads as written left to right.
         revealed.rewind()
-        measure.setPath(source.path, false)
+        source.measureWith(measure)
         var remaining = revealLength
         var contourIndex = 0
         do {
-            val length = source.contourLengths.getOrElse(contourIndex) { measure.length }
+            val length = source.contourLength(contourIndex) ?: measure.length
             if (remaining <= 0f) break
             val take = min(remaining, length)
             measure.getSegment(0f, take, revealed, true)

@@ -1,6 +1,7 @@
 package com.vui.vaporwave.ui.screens.metadata
 
 import android.graphics.Bitmap
+import com.vui.vaporwave.data.tagging.MetadataPreparation
 import com.vui.vaporwave.model.ExtendedTrackMetadata
 import com.vui.vaporwave.model.MetadataEditTarget
 import com.vui.vaporwave.model.track

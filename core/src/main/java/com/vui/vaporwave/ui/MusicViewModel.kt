@@ -3,6 +3,7 @@ package com.vui.vaporwave.ui
 import android.app.Application
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vui.vaporwave.data.MusicRepository
@@ -37,6 +38,7 @@ import kotlinx.coroutines.launch
  * and [transport] -- and itself keeps only what spans several of them: loading the library,
  * opening an external file, deleting a track and the connection to the playback service.
  */
+@Stable
 class MusicViewModel(
     application: Application,
 ) : AndroidViewModel(application) {

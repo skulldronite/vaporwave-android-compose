@@ -72,7 +72,7 @@ private fun ArtworkPickerHost(
     val allTracks by library.allTracks.collectAsStateWithLifecycle()
     val playlistTracks =
         remember(playlists, allTracks, playlistId) {
-            val tracksById = library.trackById
+            val tracksById = allTracks.associateBy { it.id }
             playlists
                 .find { it.id == playlistId }
                 ?.trackIds
