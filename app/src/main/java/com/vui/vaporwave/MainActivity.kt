@@ -15,6 +15,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.toColorInt
+import androidx.core.view.WindowCompat
 import com.vui.vaporwave.data.takeReadAccess
 import com.vui.vaporwave.model.ThemeMode
 import com.vui.vaporwave.ui.MusicViewModel
@@ -50,7 +51,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             AppRoot(
                 theme = viewModel.theme,
-                window = window,
+                onDarkThemeChange = ::applySystemBarAppearance,
             ) {
                 MainApp(viewModel = viewModel, onOpenSystemEqualizer = ::openSystemEqualizer)
             }
@@ -62,6 +63,12 @@ class MainActivity : ComponentActivity() {
         // uiMode is handled here rather than by recreating the activity, so the day/night
         // background has to follow the system setting by hand.
         applyLaunchWindowBackground()
+    }
+
+    private fun applySystemBarAppearance(isDarkTheme: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !isDarkTheme
+        controller.isAppearanceLightNavigationBars = !isDarkTheme
     }
 
     private fun applyLaunchWindowBackground() {

@@ -1,13 +1,24 @@
 package com.vui.vaporwave.ui.components
 
+import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CropperTransformTest {
+    private fun bitmap(
+        width: Int,
+        height: Int,
+    ) = mockk<Bitmap> {
+        every { this@mockk.width } returns width
+        every { this@mockk.height } returns height
+    }
+
     @Test
     fun landscapeImageCannotPanPastItsEdgesOrExposeVerticalSpace() {
-        val transform = CropperTransform(400f, 200f)
+        val transform = CropperTransform(bitmap(400, 200))
         transform.resize(100f)
 
         transform.move(Offset(100f, -100f), 1f)
@@ -18,7 +29,7 @@ class CropperTransformTest {
 
     @Test
     fun zoomingOutClampsThePreviouslyPannedImageBackIntoTheViewport() {
-        val transform = CropperTransform(400f, 200f)
+        val transform = CropperTransform(bitmap(400, 200))
         transform.resize(100f)
         transform.move(Offset(1000f, 1000f), 6f)
 
@@ -31,7 +42,7 @@ class CropperTransformTest {
 
     @Test
     fun resizingTheViewportReclampsTheOffset() {
-        val transform = CropperTransform(200f, 400f)
+        val transform = CropperTransform(bitmap(200, 400))
         transform.resize(100f)
         transform.move(Offset(0f, 50f), 1f)
 

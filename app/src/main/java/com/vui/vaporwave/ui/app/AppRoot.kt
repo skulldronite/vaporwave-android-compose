@@ -1,6 +1,5 @@
 package com.vui.vaporwave.ui.app
 
-import android.view.Window
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -20,21 +19,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vui.vaporwave.theme.VaporwaveTheme
 import com.vui.vaporwave.ui.screens.SplashScreen
 import com.vui.vaporwave.ui.state.ThemeSettings
 
 /**
- * The theme and the once-per-process splash around [MainApp]. [window] is the activity's, used to
- * keep the system bar icons legible against whichever background the theme resolves to.
+ * The theme and the once-per-process splash around [MainApp]. [onDarkThemeChange] reports which way
+ * the theme resolved, so the activity can keep its system bar icons legible against the background.
  */
 @Composable
 fun AppRoot(
     theme: ThemeSettings,
-    window: Window,
+    onDarkThemeChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -49,12 +46,7 @@ fun AppRoot(
     // Activity. Re-applying it here on every change keeps the bar icons legible against
     // whichever background color just took over. A SideEffect rather than a LaunchedEffect, so it
     // is applied before the first frame is drawn instead of after it.
-    val view = LocalView.current
-    SideEffect {
-        val controller = WindowCompat.getInsetsController(window, view)
-        controller.isAppearanceLightStatusBars = !effectiveDarkTheme
-        controller.isAppearanceLightNavigationBars = !effectiveDarkTheme
-    }
+    SideEffect { onDarkThemeChange(effectiveDarkTheme) }
 
     VaporwaveTheme(
         darkTheme = effectiveDarkTheme,

@@ -1,6 +1,5 @@
 package com.vui.vaporwave.ui.screens.metadata
 
-import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -34,11 +33,12 @@ import com.vui.vaporwave.ui.components.ArtworkSquare
 @Composable
 internal fun MetadataArtworkEditor(
     artSize: Dp,
-    croppedArtwork: Bitmap?,
+    form: MetadataFormState,
     initialArtworkUri: Uri?,
     isSaving: Boolean,
     onPickImage: () -> Unit,
 ) {
+    val croppedArtwork = form.croppedArtwork
     ArtworkSquare(
         uri = if (croppedArtwork == null) initialArtworkUri else null,
         placeholderIcon = Icons.Default.MusicNote,

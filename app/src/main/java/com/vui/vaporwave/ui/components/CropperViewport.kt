@@ -37,9 +37,11 @@ private const val MAX_ZOOM = 6f
 
 @Stable
 internal class CropperTransform(
-    private val width: Float,
-    private val height: Float,
+    val source: Bitmap,
 ) {
+    private val width = source.width.toFloat()
+    private val height = source.height.toFloat()
+
     var zoom by mutableFloatStateOf(1f)
         private set
     var offset by mutableStateOf(Offset.Zero)
@@ -72,7 +74,6 @@ internal class CropperTransform(
 
 @Composable
 internal fun CropperViewport(
-    source: Bitmap,
     transform: CropperTransform,
     modifier: Modifier = Modifier,
 ) {
@@ -84,11 +85,12 @@ internal fun CropperViewport(
             transform.resize(sidePx)
         }
 
+        val source = transform.source
         val cover = sidePx / min(source.width, source.height)
         val imgWDp = with(density) { (source.width * cover).toDp() }
         val imgHDp = with(density) { (source.height * cover).toDp() }
 
-        CropperImage(source, transform, sideDp, imgWDp, imgHDp)
+        CropperImage(transform, sideDp, imgWDp, imgHDp)
 
         // A plain border stands in for the circular cropper's ring. No dimmed
         // outside-the-shape overlay is needed here (unlike the circular version, where
@@ -105,7 +107,6 @@ internal fun CropperViewport(
 
 @Composable
 private fun CropperImage(
-    source: Bitmap,
     transform: CropperTransform,
     sideDp: Dp,
     imgWDp: Dp,
@@ -124,7 +125,7 @@ private fun CropperImage(
                 },
     ) {
         Image(
-            bitmap = remember(source) { source.asImageBitmap() },
+            bitmap = remember(transform) { transform.source.asImageBitmap() },
             contentDescription = null,
             modifier =
                 Modifier

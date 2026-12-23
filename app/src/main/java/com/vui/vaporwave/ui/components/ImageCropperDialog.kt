@@ -69,7 +69,7 @@ fun ImageCropperDialog(
             return@Dialog
         }
 
-        val transform = remember(source) { CropperTransform(source.width.toFloat(), source.height.toFloat()) }
+        val transform = remember(source) { CropperTransform(source) }
 
         Column(
             modifier =
@@ -99,7 +99,7 @@ fun ImageCropperDialog(
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                CropperViewport(source, transform)
+                CropperViewport(transform)
             }
 
             CropperButtons(

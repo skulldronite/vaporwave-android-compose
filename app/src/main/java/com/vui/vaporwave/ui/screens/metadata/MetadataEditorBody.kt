@@ -37,7 +37,7 @@ internal fun MetadataEditorBody(
         val artworkEditor: @Composable (Dp) -> Unit = { artSize ->
             MetadataArtworkEditor(
                 artSize = artSize,
-                croppedArtwork = form.croppedArtwork,
+                form = form,
                 initialArtworkUri = initialArtworkUri,
                 isSaving = isSaving,
                 onPickImage = onPickImage,
