@@ -12,7 +12,9 @@ namespace vw {
 
 namespace {
 constexpr size_t kChunk = 4096;
-}  // namespace
+// How often a full ring is checked for room. Nothing needs topping up quickly while paused.
+constexpr std::chrono::milliseconds kRefillPlaying{5};
+constexpr std::chrono::milliseconds kRefillPaused{100};}  // namespace
 
 // Decoder thread
 void AudioEngine::startEpoch(double baseSec, uint64_t seekId) {
@@ -46,8 +48,12 @@ void AudioEngine::decoderLoop() {
     bool have = false;
     {
       std::unique_lock<std::mutex> lk(m_cmdMutex);
-      bool const canFill = dec && !eof && m_ring.writable() >= kChunk;
-      if (!m_pending.hasLoad && !m_pending.hasSeek && !canFill) m_cv.wait_for(lk, std::chrono::milliseconds(5));
+      auto const commanded = [this] { return m_quit.load() || m_pending.hasLoad || m_pending.hasSeek; };
+      if (!dec || eof) {
+        m_cv.wait(lk, commanded);  // nothing to decode until told otherwise
+      } else if (m_ring.writable() < kChunk) {
+        m_cv.wait_for(lk, m_playing.load() ? kRefillPlaying : kRefillPaused, commanded);
+      }
       if (m_pending.hasLoad || m_pending.hasSeek) {
         p = std::move(m_pending);
         m_pending = Pending{};
@@ -133,6 +139,8 @@ void AudioEngine::decoderLoop() {
         size_t const got = dec->read(chunk.data(), kChunk);
         if (got == 0) {
           eof = true;
+          std::scoped_lock const lk(m_cmdMutex);
+          if (m_pending.hasLoad) break;  // the new track has already published its own length
           if (total == 0u) m_durationSec = epochBase + static_cast<double>(decoded) / m_rate;
           m_eofIdx.store(m_ring.writePos(), std::memory_order_release);
           break;

@@ -26,6 +26,7 @@ class VorbisSource final : public ISourcePcm {
   std::unique_ptr<FileBytes> m_bytes;
   void* m_vorbis = nullptr;  // stb_vorbis*, kept opaque so this header stays light
   uint32_t m_rate = 0;
+  int m_channels = 2;
   uint64_t m_total = 0;
 };
 

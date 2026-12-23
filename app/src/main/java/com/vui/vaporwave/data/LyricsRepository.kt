@@ -34,7 +34,6 @@ class LyricsRepository(
         val result: LyricsResult?,
     )
 
-    /** The file could not be opened right now: unlike "no lyrics", that answer is not worth remembering. */
     private val files = LyricsFileAccess(context)
 
     private val mediaStore = LyricsMediaStore(context, files)
@@ -48,7 +47,7 @@ class LyricsRepository(
                 size > CACHE_ENTRIES
         }
 
-    // .lrc paths already handed to the media scanner this process, so a track isn't scanned twice.
+    // Raised by every clear, so a lookup that was already running cannot put a stale answer back.
     private var cacheGeneration = 0L
 
     fun clearCache() {
@@ -124,7 +123,6 @@ class LyricsRepository(
     }
 
     /** Opens the .lrc at exactly [lrcPath] inside the folder the user granted, if there is one. */
-
     private fun readLrcViaSafTree(lrcPath: String): String? {
         val treeUri = prefs.getString(KEY_LYRICS_TREE_URI, null)?.toUri()
         val documentId = treeUri?.let { safDocumentId(it, lrcPath) }

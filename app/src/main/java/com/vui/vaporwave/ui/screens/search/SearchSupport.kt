@@ -79,12 +79,14 @@ private fun matchScore(
     track: AudioTrack,
     key: String,
 ): Int {
-    val title = searchKey(track.title)
+    // The track's ready-made keys, so typing does not normalise every title again: title, artist, album, format.
+    val fields = track.searchText.split('\n')
+    val title = fields.first()
     return when {
         title == key -> EXACT_TITLE_SCORE
         title.startsWith(key) -> TITLE_PREFIX_SCORE
         title.contains(key) -> TITLE_CONTAINS_SCORE
-        searchKey(track.artist).contains(key) || searchKey(track.album).contains(key) -> ARTIST_OR_ALBUM_SCORE
+        fields.subList(1, fields.lastIndex).any { it.contains(key) } -> ARTIST_OR_ALBUM_SCORE
         else -> 0
     }
 }

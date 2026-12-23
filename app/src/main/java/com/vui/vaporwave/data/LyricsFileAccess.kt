@@ -47,11 +47,11 @@ internal class LyricsFileAccess(
 
     fun readSidecar(path: String): String? =
         mediaAccess("Read sibling lyric file") {
-            File(path).takeIf { it.isFile }?.bufferedReader()?.use { it.readLyricsText() }
+            File(path).takeIf { it.isFile }?.inputStream()?.use { it.readLyricsText() }
         }.getOrNull()
 
     fun readText(uri: Uri): String? =
         mediaAccess("Read lyric content") {
-            context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readLyricsText() }
+            context.contentResolver.openInputStream(uri)?.use { it.readLyricsText() }
         }.getOrNull()
 }

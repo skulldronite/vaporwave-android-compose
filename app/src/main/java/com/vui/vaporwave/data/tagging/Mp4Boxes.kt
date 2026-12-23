@@ -44,6 +44,18 @@ internal object Mp4Boxes {
         return boxes
     }
 
+    /** [parse] for a box about to be rebuilt from its children, where anything left unread would be lost. */
+    fun parseAll(
+        bytes: ByteArray,
+        start: Int,
+        end: Int,
+    ): List<Mp4Box> {
+        val boxes = parse(bytes, start, end)
+        val parsedEnd = boxes.lastOrNull()?.totalEnd ?: start
+        check(end - parsedEnd < HEADER_BYTES) { "The file's tags are damaged" }
+        return boxes
+    }
+
     private fun readBox(
         bytes: ByteArray,
         offset: Int,

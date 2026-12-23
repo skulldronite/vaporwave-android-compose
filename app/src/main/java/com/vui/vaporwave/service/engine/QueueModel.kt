@@ -34,7 +34,7 @@ internal class QueueModel<T>(
     ) {
         entries = items.map { Entry(nextUid++, it) }
         currentIndex = if (items.isEmpty()) -1 else index.coerceIn(items.indices)
-        shuffled = entries.map { it.uid }.shuffled(random)
+        shuffled = shuffledFrom(entries, currentIndex, random)
         update()
     }
 
@@ -46,11 +46,7 @@ internal class QueueModel<T>(
     fun setShuffle(enabled: Boolean) {
         if (shuffle == enabled) return
         shuffle = enabled
-        if (enabled) {
-            val current = entries.getOrNull(currentIndex)?.uid
-            shuffled = entries.map { it.uid }.filter { it != current }.shuffled(random)
-            if (current != null) shuffled = listOf(current) + shuffled
-        }
+        if (enabled) shuffled = shuffledFrom(entries, currentIndex, random)
         update()
     }
 
@@ -157,4 +153,15 @@ internal class QueueModel<T>(
         cachedOrder = if (shuffle) shuffled.mapNotNull { indices[it] } else entries.indices.toList()
         version++
     }
+}
+
+// The current song leads the new order, so that every other one still comes after it.
+private fun <T> shuffledFrom(
+    entries: List<QueueModel.Entry<T>>,
+    currentIndex: Int,
+    random: Random,
+): List<Long> {
+    val current = entries.getOrNull(currentIndex)?.uid
+    val others = entries.map { it.uid }.filter { it != current }.shuffled(random)
+    return listOfNotNull(current) + others
 }

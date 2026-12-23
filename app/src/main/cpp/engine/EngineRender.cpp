@@ -100,10 +100,16 @@ void AudioEngine::renderBlock(float* out, uint32_t n) {
   if (m_primeStretch && tempo) {
     // switching the stretcher on (or after a seek): feed it the start of the audio as pre-roll so
     // its output begins at once instead of after its latency of silence
-    m_primeStretch = false;
     int const length = impl.stretch.outputSeekLength(playbackSpeed);
-    if (length > 0 && std::cmp_less_equal(length, impl.seekL.size()) &&
-        availableFrames >= static_cast<size_t>(length) + need) {
+    bool const usable = length > 0 && std::cmp_less_equal(length, impl.seekL.size());
+    bool const decoded = usable && availableFrames >= static_cast<size_t>(length) + need;
+    // Right after a seek the decoder has not caught up yet: stay silent until the pre-roll is there.
+    if (usable && !decoded && !atEof) {
+      std::memset(out, 0, static_cast<size_t>(n) * 2 * sizeof(float));
+      return;
+    }
+    m_primeStretch = false;
+    if (decoded) {
       m_ring.read(impl.tmp.data(), static_cast<size_t>(length));
       for (int i = 0; i < length; ++i) {
         impl.seekL[static_cast<size_t>(i)] = impl.tmp[static_cast<size_t>(i) * 2];
@@ -169,8 +175,9 @@ void AudioEngine::renderBlock(float* out, uint32_t n) {
     } else {
       m_tail = 0;
     }
-    if (m_tail <= 0) {
-      m_localEnded = true;
+    // A load or seek made while this block was rendering wins over the end of the old audio.
+    bool const superseded = m_loading.load() || m_seekIssued.load() != m_seekApplied.load();
+    if (m_tail <= 0 && !superseded) {      m_localEnded = true;
       m_playing.store(false);
       m_trackEnded.store(true);
       m_posSec.store(m_durationSec.load());

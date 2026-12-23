@@ -26,6 +26,19 @@ class MediaAccessTest {
     }
 
     @Test
+    fun aNativeStatusFailureIsReportedRatherThanThrown() {
+        val error = RuntimeException("setDataSource failed: status = 0x80000000")
+        assertSame(error, mediaAccess("test") { throw error }.exceptionOrNull())
+    }
+
+    @Test
+    fun aProgrammingErrorStillSurfaces() {
+        val error = IndexOutOfBoundsException("bug")
+        val thrown = assertThrows(IndexOutOfBoundsException::class.java) { mediaAccess("test") { throw error } }
+        assertSame(error, thrown)
+    }
+
+    @Test
     fun cancellationIsNeverTurnedIntoAMediaFallback() {
         val error = CancellationException("request replaced")
         val thrown = assertThrows(CancellationException::class.java) { mediaAccess("test") { throw error } }

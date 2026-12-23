@@ -18,10 +18,21 @@ namespace {
 
 constexpr size_t kSniffBytes = 128;
 
+size_t ReadHead(const TrackSource& source, int64_t skip, uint8_t (&head)[kSniffBytes]) {
+  int64_t const start = std::max<int64_t>(0, source.offset) + skip;
+  int64_t const got = FdReadAt(source.fd.get(), head, sizeof(head), start);
+  return got > 0 ? static_cast<size_t>(got) : 0;
+}
+
 Container Sniff(const TrackSource& source) {
   uint8_t head[kSniffBytes] = {};
-  int64_t const got = FdReadAt(source.fd.get(), head, sizeof(head), std::max<int64_t>(0, source.offset));
-  return got > 0 ? SniffContainer(head, static_cast<size_t>(got)) : Container::Other;
+  size_t const got = ReadHead(source, 0, head);
+  Container const container = SniffContainer(head, got);
+  size_t const tag = Id3TagBytes(head, got);
+  if (tag == 0) return container;
+  // Some taggers put an ID3 tag in front of a FLAC stream, which must not be decoded as MP3.
+  size_t const after = ReadHead(source, static_cast<int64_t>(tag), head);
+  return SniffContainer(head, after) == Container::Flac ? Container::Flac : container;
 }
 
 std::unique_ptr<IDecoder> OpenVorbis(TrackSource& source, uint32_t outRate) {

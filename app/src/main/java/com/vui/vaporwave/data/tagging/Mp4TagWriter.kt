@@ -48,8 +48,6 @@ object Mp4TagWriter {
         val udta = moovChildren.find { it.type == "udta" }
 
         val newUdtaBytes = buildUdta(original, udta, fields)
-        val oldUdtaSize = udta?.let { it.totalEnd - it.totalStart } ?: 0
-        val delta = newUdtaBytes.size - oldUdtaSize
 
         // moov's content minus the old udta box (if any); a fresh array we can patch offsets in.
         val moovRest =
@@ -60,6 +58,8 @@ object Mp4TagWriter {
                 original.copyOfRange(moov.contentStart, moov.contentEnd)
             }
 
+        // Measured over the whole box: the new moov always has the short header, even if the old one did not.
+        val delta = Mp4Boxes.HEADER_BYTES + moovRest.size + newUdtaBytes.size - (moov.totalEnd - moov.totalStart)
         Mp4ChunkOffsets.patch(moovRest, original, moov, udta, delta)
 
         val newMoovBox = Mp4Boxes.build("moov", moovRest + newUdtaBytes)
@@ -80,7 +80,7 @@ object Mp4TagWriter {
             if (udta !=
                 null
             ) {
-                Mp4Boxes.parse(original, udta.contentStart, udta.contentEnd)
+                Mp4Boxes.parseAll(original, udta.contentStart, udta.contentEnd)
             } else {
                 emptyList()
             }
@@ -108,7 +108,7 @@ object Mp4TagWriter {
             if (meta !=
                 null
             ) {
-                Mp4Boxes.parse(original, meta.contentStart + Int.SIZE_BYTES, meta.contentEnd)
+                Mp4Boxes.parseAll(original, meta.contentStart + Int.SIZE_BYTES, meta.contentEnd)
             } else {
                 emptyList()
             }
@@ -140,7 +140,7 @@ object Mp4TagWriter {
             if (ilst !=
                 null
             ) {
-                Mp4Boxes.parse(original, ilst.contentStart, ilst.contentEnd)
+                Mp4Boxes.parseAll(original, ilst.contentStart, ilst.contentEnd)
             } else {
                 emptyList()
             }

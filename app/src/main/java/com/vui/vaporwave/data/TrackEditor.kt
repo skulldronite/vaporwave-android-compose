@@ -17,6 +17,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.DataInputStream
+import java.io.FileNotFoundException
 import kotlin.coroutines.resume
 
 private const val SCAN_TIMEOUT_MS = 5_000L
@@ -110,7 +111,14 @@ class TrackEditor(
         uri: Uri,
         bytes: ByteArray,
     ): Boolean {
-        val descriptor = context.contentResolver.openFileDescriptor(uri, "rwt") ?: return false
+        // A file that cannot even be opened has not been truncated, so this is not a half-written save.
+        val descriptor =
+            try {
+                context.contentResolver.openFileDescriptor(uri, "rwt")
+            } catch (error: FileNotFoundException) {
+                Log.d("VaporwaveMetadata", "Could not open the file for writing", error)
+                null
+            } ?: return false
         ParcelFileDescriptor.AutoCloseOutputStream(descriptor).use { out ->
             out.write(bytes)
             out.fd.sync()

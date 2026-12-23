@@ -29,6 +29,7 @@ std::unique_ptr<VorbisSource> VorbisSource::Open(TrackSource& source) {
   }
   self->m_vorbis = vorbis;
   self->m_rate = info.sample_rate;
+  self->m_channels = info.channels;
   self->m_total = stb_vorbis_stream_length_in_samples(vorbis);
   source.fd.reset();  // the mapping outlives the descriptor
   return self;
@@ -39,10 +40,21 @@ VorbisSource::~VorbisSource() {
 }
 
 size_t VorbisSource::read(float* dst, size_t frames) {
-  size_t const requested = std::min(frames, static_cast<size_t>(INT_MAX / 2));
-  int const n = stb_vorbis_get_samples_float_interleaved(static_cast<stb_vorbis*>(m_vorbis), 2, dst,
-                                                         static_cast<int>(requested * 2));
-  return static_cast<size_t>(std::max(0, n));
+  auto* vorbis = static_cast<stb_vorbis*>(m_vorbis);
+  auto const requested = static_cast<int>(std::min(frames, static_cast<size_t>(INT_MAX / 2)));
+  if (m_channels != 1) {
+    int const n = stb_vorbis_get_samples_float_interleaved(vorbis, 2, dst, requested * 2);
+    return static_cast<size_t>(std::max(0, n));
+  }
+  // Asked for two channels of a mono file, stb would leave the right one silent.
+  int const n = stb_vorbis_get_samples_float_interleaved(vorbis, 1, dst, requested);
+  auto const got = static_cast<size_t>(std::max(0, n));
+  for (size_t i = got; i-- > 0;) {  // backwards, so no sample is overwritten before it is copied
+    float const sample = dst[i];
+    dst[i * 2] = sample;
+    dst[i * 2 + 1] = sample;
+  }
+  return got;
 }
 
 bool VorbisSource::seek(uint64_t frame) {

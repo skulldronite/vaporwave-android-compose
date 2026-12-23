@@ -10,8 +10,12 @@ import com.vui.vaporwave.model.LyricLine
  * time-tag pattern.
  */
 object LrcParser {
+    private const val MILLIS_DIGITS = 3
     private val timeTagRegex = Regex("""\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?]""")
     private val offsetTagRegex = Regex("""\[offset:\s*([+-]?\d+)\s*]""", RegexOption.IGNORE_CASE)
+
+    // The per-word times of "enhanced" LRC, which are not part of the words.
+    private val wordTimeTagRegex = Regex("""<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>""")
 
     fun parse(text: String): List<LyricLine> {
         val offsetMs =
@@ -22,24 +26,21 @@ object LrcParser {
                 ?.toLongOrNull() ?: 0L
         val lines = mutableListOf<LyricLine>()
         text.lineSequence().forEach { rawLine ->
-            val line = rawLine.trimStart()
+            val line = rawLine.trimStart { it.isWhitespace() || it == '\uFEFF' }
             val matches = leadingTimeTags(line)
             if (matches.isEmpty()) return@forEach
 
-            val lyricText = line.substring(matches.last().range.last + 1).trim()
+            val lyricText =
+                line
+                    .substring(matches.last().range.last + 1)
+                    .replace(wordTimeTagRegex, "")
+                    .trim()
             if (lyricText.isEmpty()) return@forEach
 
             matches.forEach { match ->
                 val minutes = match.groupValues[1].toLongOrNull() ?: return@forEach
                 val seconds = match.groupValues[2].toLongOrNull() ?: return@forEach
-                val fraction = match.groupValues[3]
-                val fractionMs =
-                    when (fraction.length) {
-                        0 -> 0L
-                        1 -> fraction.toLong() * 100L
-                        2 -> fraction.toLong() * 10L
-                        else -> fraction.take(3).toLong()
-                    }
+                val fractionMs = fractionMillis(match.groupValues[3])
                 val unshifted = minutes * 60_000L + seconds * 1000L + fractionMs
                 val timestampMs =
                     if (offsetMs < 0 && unshifted > Long.MAX_VALUE + offsetMs) {
@@ -52,6 +53,10 @@ object LrcParser {
         }
         return lines.sortedBy { it.timestampMs }
     }
+
+    // The digits after the seconds are tenths, hundredths or thousandths, going by how many there are.
+    private fun fractionMillis(fraction: String): Long =
+        fraction.padEnd(MILLIS_DIGITS, '0').take(MILLIS_DIGITS).toLong()
 
     private fun leadingTimeTags(line: String): List<MatchResult> =
         buildList {

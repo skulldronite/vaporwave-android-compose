@@ -2,6 +2,8 @@ package com.vui.vaporwave.data.tagging
 
 /** Patches absolute sample offsets after replacing moov metadata. */
 internal object Mp4ChunkOffsets {
+    // Version, flags and the entry count.
+    private const val TABLE_HEADER_BYTES = 2 * Int.SIZE_BYTES
     private val SAMPLE_TABLE_CONTAINERS = setOf("trak", "mdia", "minf", "stbl")
 
     /**
@@ -21,9 +23,27 @@ internal object Mp4ChunkOffsets {
         collectSampleTables(original, moov.contentStart, moov.contentEnd, tables)
         for (table in tables) {
             val localStart = translateToMoovRest(table.contentStart, moov, udta)
+            val length = table.contentEnd - table.contentStart
             when (table.type) {
-                "stco" -> patchStco(moovRest, localStart, moov.totalEnd, delta)
-                "co64" -> patchCo64(moovRest, localStart, moov.totalEnd, delta)
+                "stco" -> {
+                    patchStco(
+                        moovRest,
+                        localStart,
+                        entryCount(moovRest, localStart, length, Int.SIZE_BYTES),
+                        moov,
+                        delta,
+                    )
+                }
+
+                "co64" -> {
+                    patchCo64(
+                        moovRest,
+                        localStart,
+                        entryCount(moovRest, localStart, length, Long.SIZE_BYTES),
+                        moov,
+                        delta,
+                    )
+                }
             }
         }
     }
@@ -59,17 +79,30 @@ internal object Mp4ChunkOffsets {
         return originalAbsoluteOffset - udta.totalEnd + (udta.totalStart - moov.contentStart)
     }
 
+    /** The number of entries in a sample table, checked against the room the table actually has for them. */
+    private fun entryCount(
+        buffer: ByteArray,
+        contentStart: Int,
+        length: Int,
+        entryBytes: Int,
+    ): Int {
+        check(length >= TABLE_HEADER_BYTES) { "Damaged MP4 sample table" }
+        val count = ByteIo.readBe32(buffer, contentStart + Int.SIZE_BYTES)
+        check(count in 0..(length - TABLE_HEADER_BYTES) / entryBytes) { "Damaged MP4 sample table" }
+        return count
+    }
+
     private fun patchStco(
         buffer: ByteArray,
         contentStart: Int,
-        moovOriginalEnd: Int,
+        entries: Int,
+        moov: Mp4Box,
         delta: Int,
     ) {
-        val entryCount = ByteIo.readBe32(buffer, contentStart + Int.SIZE_BYTES)
-        var pos = contentStart + 2 * Int.SIZE_BYTES
-        repeat(entryCount) {
+        var pos = contentStart + TABLE_HEADER_BYTES
+        repeat(entries) {
             val value = ByteIo.readBe32(buffer, pos)
-            if (value >= moovOriginalEnd) ByteIo.writeBe32At(buffer, pos, value + delta)
+            if (value >= moov.totalEnd) ByteIo.writeBe32At(buffer, pos, value + delta)
             pos += Int.SIZE_BYTES
         }
     }
@@ -77,14 +110,14 @@ internal object Mp4ChunkOffsets {
     private fun patchCo64(
         buffer: ByteArray,
         contentStart: Int,
-        moovOriginalEnd: Int,
+        entries: Int,
+        moov: Mp4Box,
         delta: Int,
     ) {
-        val entryCount = ByteIo.readBe32(buffer, contentStart + Int.SIZE_BYTES)
-        var pos = contentStart + 2 * Int.SIZE_BYTES
-        repeat(entryCount) {
+        var pos = contentStart + TABLE_HEADER_BYTES
+        repeat(entries) {
             val value = ByteIo.readBe64(buffer, pos)
-            if (value >= moovOriginalEnd) ByteIo.writeBe64At(buffer, pos, value + delta)
+            if (value >= moov.totalEnd) ByteIo.writeBe64At(buffer, pos, value + delta)
             pos += Long.SIZE_BYTES
         }
     }

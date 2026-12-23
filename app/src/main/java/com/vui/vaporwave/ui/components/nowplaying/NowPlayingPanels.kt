@@ -34,7 +34,12 @@ internal fun rememberNowPlayingPanels(
     }
     // Back to album art on every track change, rather than carrying "showing lyrics" over onto
     // whatever plays next.
-    LaunchedEffect(trackId) { panels.showLyrics = false }
+    // The delete confirmation goes too: confirming acts on whatever is current, so a song that changed
+    // underneath the open dialog would be the one deleted.
+    LaunchedEffect(trackId) {
+        panels.showLyrics = false
+        panels.showDeleteConfirmation = false
+    }
 
     return panels
 }

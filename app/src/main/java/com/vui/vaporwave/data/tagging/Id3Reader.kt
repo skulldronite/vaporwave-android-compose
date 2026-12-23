@@ -9,6 +9,8 @@ internal class RawFrame(
 internal class ExistingTag(
     val audioStart: Int,
     val frames: List<RawFrame>,
+    /** False for a tag in a layout this reader cannot take apart, so nothing of it could be carried over. */
+    val readable: Boolean = true,
 )
 
 /**
@@ -82,9 +84,9 @@ internal object Id3Reader {
             if (version in VERSION_22..VERSION_24 && !compressed) {
                 framesOf(bytes.copyOfRange(HEADER_SIZE, tagEnd), version, flags, wanted)
             } else {
-                emptyList()
+                null
             }
-        return ExistingTag(audioStart, frames)
+        return ExistingTag(audioStart, frames.orEmpty(), readable = frames != null)
     }
 
     private fun framesOf(
@@ -92,15 +94,13 @@ internal object Id3Reader {
         version: Int,
         flags: Int,
         wanted: Set<String>?,
-    ): List<RawFrame> {
+    ): List<RawFrame>? {
         // v2.2 and v2.3 unsynchronise the whole tag; v2.4 does it frame by frame.
         val wholeTagUnsync = (flags and FLAG_UNSYNC) != 0
         val content = if (wholeTagUnsync && version < VERSION_24) Id3Sync.removeUnsynchronisation(raw) else raw
         val extended = version >= VERSION_23 && (flags and FLAG_EXTENDED_OR_COMPRESSED) != 0
         val start = if (extended) extendedHeaderEnd(content, version) else 0
-        return start
-            ?.let { parseFrames(content, it, version, wholeTagUnsync && version == VERSION_24, wanted) }
-            .orEmpty()
+        return start?.let { parseFrames(content, it, version, wholeTagUnsync && version == VERSION_24, wanted) }
     }
 
     private fun parseFrames(

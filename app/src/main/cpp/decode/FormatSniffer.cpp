@@ -35,11 +35,20 @@ bool IsOggVorbis(const uint8_t* data, size_t size) {
 
 }  // namespace
 
+size_t Id3TagBytes(const uint8_t* head, size_t size) {
+  constexpr size_t kHeaderBytes = 10;
+  constexpr uint8_t kFooterFlag = 0x10;
+  if (size < kHeaderBytes || !StartsWith(head, size, "ID3")) return 0;
+  size_t body = 0;
+  for (size_t i = 6; i < kHeaderBytes; ++i) body = (body << 7) | (head[i] & 0x7FU);  // seven bits a byte
+  return kHeaderBytes + body + ((head[5] & kFooterFlag) != 0 ? kHeaderBytes : 0);
+}
+
 Container SniffContainer(const uint8_t* head, size_t size) {
   if (StartsWith(head, size, "RIFF") && StartsWith(head, size, "WAVE", 8)) return Container::Wav;
   if (StartsWith(head, size, "fLaC")) return Container::Flac;
   if (IsOggVorbis(head, size)) return Container::OggVorbis;
-  // An ID3 tag in front of MP3 data. (FLAC and others may carry one too, but they are caught above.)
+  // An ID3 tag says nothing about what follows it; it is MP3 unless the caller looks past the tag and finds FLAC.
   if (StartsWith(head, size, "ID3")) return Container::Mp3;
   if (IsMpegFrameHeader(head, size)) return Container::Mp3;
   return Container::Other;

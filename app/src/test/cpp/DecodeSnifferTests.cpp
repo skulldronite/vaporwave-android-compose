@@ -39,6 +39,15 @@ TEST(SnifferRecognisesMp3WithAndWithoutId3) {
   CHECK(Sniff({0xFF, 0xFB, 0x90, 0x00}) == vw::Container::Mp3);
 }
 
+TEST(AnId3TagIsMeasuredSoWhatFollowsItCanBeSniffed) {
+  std::vector<uint8_t> tag = {'I', 'D', '3', 3, 0, 0, 0, 0, 2, 1};
+  CHECK(vw::Id3TagBytes(tag.data(), tag.size()) == 10 + 257);
+  tag[5] = 0x10;  // a footer repeats the header after the tag
+  CHECK(vw::Id3TagBytes(tag.data(), tag.size()) == 20 + 257);
+  CHECK(vw::Id3TagBytes(tag.data(), 9) == 0);
+  CHECK(vw::Id3TagBytes(Bytes("fLaC\0\0\0\"  ").data(), 4) == 0);
+}
+
 TEST(SnifferRejectsInvalidMpegHeaders) {
   CHECK(Sniff({0xFF, 0xFB, 0xF0, 0x00}) == vw::Container::Other);  // bitrate index 15
   CHECK(Sniff({0xFF, 0xE1, 0x90, 0x00}) == vw::Container::Other);  // layer 0

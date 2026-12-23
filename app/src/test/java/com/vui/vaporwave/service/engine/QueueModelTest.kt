@@ -50,6 +50,16 @@ class QueueModelTest {
         }
     }
 
+    @Test fun aNewQueueUnderShuffleStartsItsOrderAtTheChosenSong() {
+        val queue = queue()
+        queue.setShuffle(true)
+        repeat(20) { round ->
+            queue.set(listOf("A", "B", "C", "D"), round % 4)
+            assertEquals(round % 4, queue.playOrder.first())
+            assertEquals(listOf(0, 1, 2, 3), queue.playOrder.sorted())
+        }
+    }
+
     @Test fun repeatOneAppliesOnlyToAutomaticAdvance() {
         val queue = queue()
         queue.repeat = 1

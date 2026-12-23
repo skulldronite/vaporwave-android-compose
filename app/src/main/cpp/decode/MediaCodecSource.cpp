@@ -121,13 +121,13 @@ void MediaCodecSource::takeOutput(ssize_t index, const AMediaCodecBufferInfo& in
       auto const startFrame = static_cast<uint64_t>(std::max<int64_t>(info.presentationTimeUs, 0) * m_rate / 1000000);
       m_skipFrames = m_targetFrame > startFrame ? m_targetFrame - startFrame : 0;
     }
-    std::vector<float> decoded;
-    AppendStereoFloat(buffer + info.offset, static_cast<size_t>(info.size), m_channels, m_encoding, decoded);
-    size_t const frames = decoded.size() / 2;
-    size_t const skip = static_cast<size_t>(std::min<uint64_t>(m_skipFrames, frames));
+    auto const before = static_cast<ptrdiff_t>(m_pending.size());
+    size_t const frames =
+        AppendStereoFloat(buffer + info.offset, static_cast<size_t>(info.size), m_channels, m_encoding, m_pending);
+    // After a seek, drop what was decoded ahead of the frame that was asked for.
+    auto const skip = static_cast<size_t>(std::min<uint64_t>(m_skipFrames, frames));
     m_skipFrames -= skip;
-    auto const first = decoded.begin() + static_cast<ptrdiff_t>(skip * 2);
-    m_pending.insert(m_pending.end(), first, decoded.end());
+    m_pending.erase(m_pending.begin() + before, m_pending.begin() + before + static_cast<ptrdiff_t>(skip * 2));
   }
   if ((info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0) m_outputDone = true;
   AMediaCodec_releaseOutputBuffer(m_codec, static_cast<size_t>(index), false);

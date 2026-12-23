@@ -24,6 +24,7 @@ object Mp3TagWriter {
         fields: MetadataFields,
     ): ByteArray {
         val existing = Id3Reader.read(original)
+        require(existing.readable) { "The file's existing tag can't be read, so saving would erase it" }
         val frames = ByteArrayOutputStream()
 
         writeTextFrame(frames, "TIT2", fields.title)

@@ -12,27 +12,23 @@ internal inline fun <T> mediaAccess(
     operation: String,
     block: () -> T,
 ): Result<T> =
-    try {
-        Result.success(block())
-    } catch (error: CancellationException) {
-        // A CancellationException is an IllegalStateException, so it has to be let through first.
-        throw error
-    } catch (error: IOException) {
-        mediaFailure(operation, error)
-    } catch (error: IllegalArgumentException) {
-        mediaFailure(operation, error)
-    } catch (error: IllegalStateException) {
-        mediaFailure(operation, error)
-    } catch (error: SecurityException) {
-        mediaFailure(operation, error)
-    } catch (error: UnsupportedOperationException) {
-        mediaFailure(operation, error)
+    runCatching(block).onFailure { error ->
+        if (!isMediaFailure(error)) throw error
+        Log.d("VaporwaveMedia", operation, error)
     }
 
-internal fun <T> mediaFailure(
-    operation: String,
-    error: Exception,
-): Result<T> {
-    Log.d("VaporwaveMedia", operation, error)
-    return Result.failure(error)
-}
+/**
+ * The media framework reports many native failures (a file it cannot parse, an effect engine that will not start)
+ * as a plain [RuntimeException], so exactly that class counts too. Its other subclasses, such as a null pointer or
+ * an index out of bounds, do not. Cancellation is an [IllegalStateException] and is never a media failure.
+ */
+internal fun isMediaFailure(error: Throwable): Boolean =
+    error !is CancellationException &&
+        (
+            error is IOException ||
+                error is IllegalArgumentException ||
+                error is IllegalStateException ||
+                error is SecurityException ||
+                error is UnsupportedOperationException ||
+                error.javaClass == RuntimeException::class.java
+        )

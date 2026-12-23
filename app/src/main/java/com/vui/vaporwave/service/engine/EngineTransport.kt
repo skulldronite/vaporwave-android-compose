@@ -67,6 +67,8 @@ internal class EngineTransport(
     fun prepare() {
         prepared = true
         clearFailure()
+        // A failure or the end of the queue gave the focus up while the wish to play stayed.
+        if (wantsPlay) suppressed = !host.focus.request()
         if (!host.hasLoadedItem) host.loadCurrent(host.startPositionMs)
     }
 

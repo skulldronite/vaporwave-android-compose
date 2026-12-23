@@ -99,17 +99,15 @@ bool AudioEngine::init(uint32_t sampleRate) {
   m_quit = false;
   try {
     m_thread = std::thread([this] {
-      try {
-        decoderLoop();
-      } catch (std::exception const& error) {
-        Log("audio decoder stopped: %s", error.what());
-        std::scoped_lock const lock(m_cmdMutex);
-        m_playing = false;
-        m_hasTrack = false;
-        m_loadFailed = true;
-        m_posSec = 0;
-        m_durationSec = 0;
-        m_loading = false;
+      while (!m_quit.load()) {
+        try {
+          decoderLoop();
+        } catch (std::exception const& error) {
+          // The track is given up on, but the thread goes back to work so the next one can still load.
+          Log("audio decoder failed: %s", error.what());
+          std::scoped_lock const lock(m_cmdMutex);
+          failLoad();
+        }
       }
     });
   } catch (...) {
@@ -123,7 +121,10 @@ bool AudioEngine::init(uint32_t sampleRate) {
 void AudioEngine::shutdown() {
   if (!m_initialised) return;
   m_initialised = false;
-  m_quit = true;
+  {
+    std::scoped_lock const lock(m_cmdMutex);  // or the decoder thread could miss this and sleep for good
+    m_quit = true;
+  }
   m_cv.notify_all();
   if (m_thread.joinable()) m_thread.join();
 }

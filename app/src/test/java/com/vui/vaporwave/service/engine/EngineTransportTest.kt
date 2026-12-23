@@ -35,6 +35,16 @@ class EngineTransportTest {
     }
 
     @Test
+    fun preparingAgainWhilePlayingTakesTheFocusBack() {
+        every { focus.request() } returns true
+        transport.prepare()
+        transport.setPlaying(true)
+        transport.fail(IllegalStateException("broken file"))
+        transport.prepare()
+        verify(exactly = 2) { focus.request() }
+    }
+
+    @Test
     fun focusRegainWaitsForAnOpeningDescriptor() {
         every { focus.request() } returns false
         every { host.isOpening } returns true
