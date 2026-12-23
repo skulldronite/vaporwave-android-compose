@@ -5,5 +5,5 @@ enum class AppDestination {
     LIBRARY,
     FILES,
     EFFECTS,
-    SETTINGS
+    SETTINGS,
 }

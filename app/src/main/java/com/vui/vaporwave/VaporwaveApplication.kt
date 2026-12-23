@@ -9,6 +9,8 @@ import coil3.disk.directory
 import coil3.memory.MemoryCache
 import com.vui.vaporwave.service.ContentUriBitmapLoader
 
+private const val THUMBNAIL_DISK_CACHE_BYTES = 250L * 1024 * 1024
+
 /**
  * Without this, Coil falls back to an implicit default [ImageLoader] with whatever cache sizing
  * it decides on its own. Explicit here instead: a disk cache large enough that album art and
@@ -18,28 +20,33 @@ import com.vui.vaporwave.service.ContentUriBitmapLoader
 class VaporwaveApplication :
     Application(),
     SingletonImageLoader.Factory {
-
     // Shared (not one-per-consumer) so a prewarm kicked off from QueueController (a track tap, a
     // shuffle pick) and the actual load VaporwavePlaybackService's MediaSession triggers for the
     // system notification hit the same cache -- otherwise the prewarm would just populate a
     // cache nothing else ever reads from.
     val notificationBitmapLoader: ContentUriBitmapLoader by lazy { ContentUriBitmapLoader(this) }
 
-    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
-        .components {
-            add(AudioThumbnailKeyer())
-            add(AudioThumbnailFetcher.Factory())
-        }
-        .memoryCache {
-            MemoryCache.Builder()
-                .maxSizePercent(context, percent = 0.25)
-                .build()
-        }
-        .diskCache {
-            DiskCache.Builder()
-                .directory(cacheDir.resolve("thumbnail_cache"))
-                .maxSizeBytes(250L * 1024 * 1024)
-                .build()
-        }
-        .build()
+    override fun onCreate() {
+        super.onCreate()
+        ArtworkCache.load(this)
+    }
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader
+            .Builder(context)
+            .components {
+                add(AudioThumbnailKeyer())
+                add(AudioThumbnailFetcher.Factory())
+            }.memoryCache {
+                MemoryCache
+                    .Builder()
+                    .maxSizePercent(context, percent = 0.25)
+                    .build()
+            }.diskCache {
+                DiskCache
+                    .Builder()
+                    .directory(cacheDir.resolve("thumbnail_cache"))
+                    .maxSizeBytes(THUMBNAIL_DISK_CACHE_BYTES)
+                    .build()
+            }.build()
 }

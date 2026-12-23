@@ -6,5 +6,5 @@ import androidx.compose.runtime.Immutable
 data class PlayStat(
     val trackId: Long,
     val playCount: Int,
-    val lastPlayedAt: Long
+    val lastPlayedAt: Long,
 )

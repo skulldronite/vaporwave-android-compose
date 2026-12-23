@@ -1,20 +1,29 @@
 package com.vui.vaporwave.ui.app
 
-import android.widget.Toast
+import android.net.Uri
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material.icons.filled.Album
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vui.vaporwave.ui.LibraryDetail
-import com.vui.vaporwave.ui.MusicViewModel
+import com.vui.vaporwave.ui.playback.LyricsState
+import com.vui.vaporwave.ui.playback.PlaybackEffects
+import com.vui.vaporwave.ui.playback.PlaybackStatus
+import com.vui.vaporwave.ui.playback.QueueController
+import com.vui.vaporwave.ui.playback.TransportControls
 import com.vui.vaporwave.ui.rememberIsLandscape
 import com.vui.vaporwave.ui.screens.FilesScreen
 import com.vui.vaporwave.ui.screens.effects.EffectsScreen
 import com.vui.vaporwave.ui.screens.library.LibraryScreen
+import com.vui.vaporwave.ui.screens.settings.AppearanceActions
+import com.vui.vaporwave.ui.screens.settings.AppearanceState
 import com.vui.vaporwave.ui.screens.settings.SettingsScreen
+import com.vui.vaporwave.ui.state.LibraryState
+import com.vui.vaporwave.ui.state.NavigationState
+import com.vui.vaporwave.ui.state.ThemeSettings
+import com.vui.vaporwave.ui.state.UserData
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
 /**
  * The app's top-level pages. Each collects only the ViewModel state it shows, so a scan finishing
@@ -22,132 +31,123 @@ import com.vui.vaporwave.ui.screens.settings.SettingsScreen
  */
 @Composable
 fun LibraryPage(
-    viewModel: MusicViewModel,
+    playback: PlaybackStatus,
+    navigation: NavigationState,
+    userData: UserData,
+    library: LibraryState,
+    playbackQueue: QueueController,
+    transport: TransportControls,
     reachability: ReachabilityState,
     tracksListState: LazyListState,
     tracksJumpSignal: Int,
-    onPickAudioFile: () -> Unit
+    onPickAudioFile: () -> Unit,
 ) {
-    val context = LocalContext.current
     val isLandscape = rememberIsLandscape()
-    val currentTrack by viewModel.currentTrack.collectAsStateWithLifecycle()
-    val searchQuery by viewModel.navigation.searchQuery.collectAsStateWithLifecycle()
-    val tracks by viewModel.library.filteredTracks.collectAsStateWithLifecycle()
-    val allTracks by viewModel.library.allTracks.collectAsStateWithLifecycle()
-    val currentLibraryTab by viewModel.navigation.currentLibraryTab.collectAsStateWithLifecycle()
-    val favouriteTracks by viewModel.library.favouriteTracks.collectAsStateWithLifecycle()
-    val albums by viewModel.library.albums.collectAsStateWithLifecycle()
-    val genres by viewModel.library.genres.collectAsStateWithLifecycle()
-    val artists by viewModel.library.artists.collectAsStateWithLifecycle()
-    val playlists by viewModel.userData.playlists.collectAsStateWithLifecycle()
-    val recentlyAddedTracks by viewModel.library.recentlyAddedTracks.collectAsStateWithLifecycle()
-    val mostPlayedTracks by viewModel.library.mostPlayedTracks.collectAsStateWithLifecycle()
-    val recentlyPlayedTracks by viewModel.library.recentlyPlayedTracks.collectAsStateWithLifecycle()
+    val currentLibraryTab by navigation.currentLibraryTab.collectAsStateWithLifecycle()
 
     LibraryScreen(
-        tracks = tracks,
-        allTracks = allTracks,
-        currentTrack = currentTrack,
-        searchQuery = searchQuery,
-        favouriteTracks = favouriteTracks,
-        albums = albums,
-        genres = genres,
-        artists = artists,
-        playlists = playlists,
-        recentlyAddedTracks = recentlyAddedTracks,
-        mostPlayedTracks = mostPlayedTracks,
-        recentlyPlayedTracks = recentlyPlayedTracks,
         currentTab = currentLibraryTab,
-        onTabChanged = { viewModel.navigation.setCurrentLibraryTab(it) },
-        onSwipeDetected = { viewModel.navigation.dismissSwipeHint() },
-        onTrackClick = { track, context -> viewModel.playbackQueue.playTrack(track, context) },
-        onOpenFileClick = onPickAudioFile,
-        onShufflePlay = { pool -> viewModel.transport.playRandomAndShuffle(pool) },
-        onOpenAlbum = { name -> viewModel.navigation.openLibraryDetail(LibraryDetail.Album(name)) },
-        onOpenGenre = { name -> viewModel.navigation.openLibraryDetail(LibraryDetail.Genre(name)) },
-        onOpenArtist = { name -> viewModel.navigation.openLibraryDetail(LibraryDetail.Artist(name)) },
-        onOpenPlaylist = { id -> viewModel.navigation.openLibraryDetail(LibraryDetail.PlaylistDetail(id)) },
-        onOpenSpotlight = { category -> viewModel.navigation.openLibraryDetail(LibraryDetail.Spotlight(category)) },
-        onAddToQueue = { track ->
-            viewModel.playbackQueue.addToQueue(track)
-            Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
-        },
-        onAddToPlaylist = { track -> viewModel.userData.openPlaylistPicker(track) },
-        onOpenTrackDetails = { track -> viewModel.navigation.openTrackDetails(track) },
-        reachabilityPullProgress = reachability.pullProgress.floatValue,
-        onPullProgressChanged = { reachability.pullProgress.floatValue = it },
+        onTabChange = { navigation.setCurrentLibraryTab(it) },
+        onSwipeDetect = { navigation.dismissSwipeHint() },
+        reachabilityPullProgress = { reachability.pullProgress.floatValue },
+        onPullProgressChange = { reachability.pullProgress.floatValue = it },
         isReachabilityLocked = reachability.isActive(isLandscape),
         scrollToTracksSignal = tracksJumpSignal,
-        tracksListState = tracksListState
-    )
+    ) { tab ->
+        LibraryTabContent(
+            tab,
+            playback,
+            navigation,
+            userData,
+            library,
+            playbackQueue,
+            transport,
+            tracksListState,
+            onPickAudioFile,
+        )
+    }
 }
 
 @Composable
-fun FilesPage(viewModel: MusicViewModel, onPickAudioFile: () -> Unit) {
-    val recentlyOpenedFiles by viewModel.userData.recentlyOpenedFiles.collectAsStateWithLifecycle()
+fun FilesPage(
+    userData: UserData,
+    onOpenAndPlayUri: (Uri) -> Unit,
+    onPickAudioFile: () -> Unit,
+) {
+    val recentlyOpenedFiles by userData.recentlyOpenedFiles.collectAsStateWithLifecycle()
     FilesScreen(
         onOpenFilePicker = onPickAudioFile,
-        recentlyOpenedFiles = recentlyOpenedFiles,
-        onOpenRecentFile = { uri -> viewModel.openAndPlayUri(uri) },
-        onRemoveRecentFile = { uri -> viewModel.userData.removeRecentlyOpenedFile(uri) }
+        recentlyOpenedFiles = remember(recentlyOpenedFiles) { (recentlyOpenedFiles).toImmutableList() },
+        onOpenRecentFile = { uri -> onOpenAndPlayUri(uri) },
+        onRemoveRecentFile = { uri -> userData.removeRecentlyOpenedFile(uri) },
     )
 }
 
 @Composable
-fun EffectsPage(viewModel: MusicViewModel) {
-    val playbackSpeed by viewModel.effects.playbackSpeed.collectAsStateWithLifecycle()
-    val playbackPitch by viewModel.effects.playbackPitch.collectAsStateWithLifecycle()
-    val isSlowedAndReverb by viewModel.effects.isSlowedAndReverb.collectAsStateWithLifecycle()
-    val isEqEnabled by viewModel.effects.isEqEnabled.collectAsStateWithLifecycle()
-    val eqBandGains by viewModel.effects.eqBandGains.collectAsStateWithLifecycle()
+fun EffectsPage(effects: PlaybackEffects) {
+    val playbackSpeed by effects.playbackSpeed.collectAsStateWithLifecycle()
+    val playbackPitch by effects.playbackPitch.collectAsStateWithLifecycle()
+    val isEqEnabled by effects.isEqEnabled.collectAsStateWithLifecycle()
+    val eqBandGains by effects.eqBandGains.collectAsStateWithLifecycle()
     EffectsScreen(
         currentSpeed = playbackSpeed,
         currentPitch = playbackPitch,
-        isSlowedAndReverb = isSlowedAndReverb,
-        onSetSpeedAndPitch = { speed, pitch -> viewModel.effects.setSpeedAndPitch(speed, pitch) },
+        onSetSpeedAndPitch = { speed, pitch -> effects.setSpeedAndPitch(speed, pitch) },
         isEqEnabled = isEqEnabled,
-        eqBandGains = eqBandGains,
-        onSetEqualizer = { enabled, gains -> viewModel.effects.setEqualizer(enabled, gains) }
+        eqBandGains = remember(eqBandGains) { (eqBandGains).toImmutableList() },
+        onSetEqualizer = { enabled, gains -> effects.setEqualizer(enabled, gains) },
     )
 }
 
 @Composable
 fun SettingsPage(
-    viewModel: MusicViewModel,
+    theme: ThemeSettings,
+    library: LibraryState,
+    lyricsState: LyricsState,
+    onLoadTracks: (Boolean) -> Unit,
     onOpenColourPicker: () -> Unit,
-    onGrantLyricsFolderAccess: () -> Unit
+    onGrantLyricsFolderAccess: () -> Unit,
 ) {
-    val themeMode by viewModel.theme.themeMode.collectAsStateWithLifecycle()
-    val useVaporwaveTheme by viewModel.theme.useVaporwaveTheme.collectAsStateWithLifecycle()
-    val useMaterialYou by viewModel.theme.useMaterialYou.collectAsStateWithLifecycle()
-    val useOledBlack by viewModel.theme.useOledBlack.collectAsStateWithLifecycle()
-    val useArtworkColors by viewModel.theme.useArtworkColors.collectAsStateWithLifecycle()
-    val customTheme by viewModel.theme.customTheme.collectAsStateWithLifecycle()
-    val artworkColorsNoteVisible by viewModel.theme.artworkColorsNoteVisible.collectAsStateWithLifecycle()
-    val skipSplashScreen by viewModel.theme.skipSplashScreen.collectAsStateWithLifecycle()
-    val lyricsTreeUri by viewModel.lyricsState.lyricsTreeUri.collectAsStateWithLifecycle()
+    val themeMode by theme.themeMode.collectAsStateWithLifecycle()
+    val choices by theme.choices.collectAsStateWithLifecycle()
+    val useOledBlack by theme.useOledBlack.collectAsStateWithLifecycle()
+    val artworkColorsNoteVisible by theme.artworkColorsNoteVisible.collectAsStateWithLifecycle()
+    val skipSplashScreen by theme.skipSplashScreen.collectAsStateWithLifecycle()
+    val lyricsTreeUri by lyricsState.lyricsTreeUri.collectAsStateWithLifecycle()
+    val isScanning by library.isScanning.collectAsStateWithLifecycle()
     val isEffectivelyDark = themeMode.isEffectivelyDark()
+
+    val actions =
+        remember(theme, library, lyricsState, onLoadTracks, onOpenColourPicker) {
+            AppearanceActions(
+                onSetThemeMode = { theme.setThemeMode(it) },
+                onToggleVaporwaveTheme = { theme.setUseVaporwaveTheme(it) },
+                onToggleMaterialYou = { theme.setUseMaterialYou(it) },
+                onToggleOledBlack = { theme.setUseOledBlack(it) },
+                onToggleArtworkColors = { theme.setUseArtworkColors(it) },
+                onOpenColourPicker = onOpenColourPicker,
+                onDismissArtworkColorsNote = { theme.dismissArtworkColorsNote() },
+                onToggleSkipSplashScreen = { theme.setSkipSplashScreen(it) },
+            )
+        }
     SettingsScreen(
-        themeMode = themeMode,
-        onSetThemeMode = { viewModel.theme.setThemeMode(it) },
-        useVaporwaveTheme = useVaporwaveTheme,
-        onToggleVaporwaveTheme = { viewModel.theme.setUseVaporwaveTheme(it) },
-        useMaterialYou = useMaterialYou,
-        onToggleMaterialYou = { viewModel.theme.setUseMaterialYou(it) },
-        useOledBlack = useOledBlack,
-        onToggleOledBlack = { viewModel.theme.setUseOledBlack(it) },
-        useArtworkColors = useArtworkColors,
-        onToggleArtworkColors = { viewModel.theme.setUseArtworkColors(it) },
-        customThemeColor = customTheme.colorFor(isEffectivelyDark),
-        otherModeHasCustomColor = customTheme.colorFor(!isEffectivelyDark) != null,
-        onOpenColourPicker = onOpenColourPicker,
-        artworkColorsNoteVisible = artworkColorsNoteVisible,
-        onDismissArtworkColorsNote = { viewModel.theme.dismissArtworkColorsNote() },
-        skipSplashScreen = skipSplashScreen,
-        onToggleSkipSplashScreen = { viewModel.theme.setSkipSplashScreen(it) },
-        isEffectivelyDark = isEffectivelyDark,
+        appearance =
+            AppearanceState(
+                themeMode = themeMode,
+                useVaporwaveTheme = choices.useVaporwaveTheme,
+                useMaterialYou = choices.useMaterialYou,
+                useOledBlack = useOledBlack,
+                useArtworkColors = choices.useArtworkColors,
+                customThemeColor = choices.customTheme.colorFor(isEffectivelyDark),
+                otherModeHasCustomColor = choices.customTheme.colorFor(!isEffectivelyDark) != null,
+                artworkColorsNoteVisible = artworkColorsNoteVisible,
+                skipSplashScreen = skipSplashScreen,
+                isEffectivelyDark = isEffectivelyDark,
+            ),
+        appearanceActions = actions,
         hasLyricsFolderAccess = lyricsTreeUri != null,
         onGrantLyricsFolderAccess = onGrantLyricsFolderAccess,
-        onRescanLibrary = { viewModel.loadTracks(force = true) }
+        isScanningLibrary = isScanning,
+        onRescanLibrary = { onLoadTracks(true) },
     )
 }

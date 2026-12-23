@@ -3,13 +3,10 @@ package com.vui.vaporwave.service
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.ShuffleOrder
+import com.vui.vaporwave.service.engine.EnginePlayer
 
 /**
  * The custom "Add to Queue" and reorder operations on the player's queue. Both work in *play
@@ -18,85 +15,69 @@ import androidx.media3.exoplayer.source.ShuffleOrder
  */
 @OptIn(UnstableApi::class)
 internal object PlaybackQueue {
-
     /**
      * "Add to Queue": the first song added plays right after the current one, and each song added
      * after that goes behind the ones already added this way -- so they play in the order they
      * were added, all before whatever was already queued. Works in play order, so it holds with
-     * shuffle on as well (where the item is slotted into the shuffled order explicitly).
+     * shuffle on as well (where the item is slotted into the shuffled order explicitly). False if
+     * [args] do not describe a playable item.
      */
-    fun add(exoPlayer: ExoPlayer, args: Bundle) {
-        val mediaId = args.getString(VaporwavePlaybackService.EXTRA_QUEUE_MEDIA_ID) ?: return
-        val uri = args.getString(VaporwavePlaybackService.EXTRA_QUEUE_URI) ?: return
-        val item = MediaItem.Builder()
+    fun add(
+        player: EnginePlayer,
+        args: Bundle,
+    ): Boolean {
+        val mediaId = args.getString(PlaybackCommands.EXTRA_QUEUE_MEDIA_ID)
+        val uri = args.getString(PlaybackCommands.EXTRA_QUEUE_URI)
+        val item = if (mediaId != null && uri != null) queuedItem(args, mediaId, uri) else null
+        item?.let { added ->
+            player.addQueued(added) {
+                it.mediaMetadata.extras?.getBoolean(PlaybackCommands.EXTRA_USER_QUEUED) == true
+            }
+        }
+        return item != null
+    }
+
+    private fun queuedItem(
+        args: Bundle,
+        mediaId: String,
+        uri: String,
+    ): MediaItem =
+        MediaItem
+            .Builder()
             .setMediaId(mediaId)
             .setUri(uri)
             .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(args.getString(VaporwavePlaybackService.EXTRA_QUEUE_TITLE))
-                    .setArtist(args.getString(VaporwavePlaybackService.EXTRA_QUEUE_ARTIST))
-                    .setAlbumTitle(args.getString(VaporwavePlaybackService.EXTRA_QUEUE_ALBUM))
-                    .setArtworkUri(args.getString(VaporwavePlaybackService.EXTRA_QUEUE_ARTWORK)?.let { it.toUri() })
+                MediaMetadata
+                    .Builder()
+                    .setTitle(args.getString(PlaybackCommands.EXTRA_QUEUE_TITLE))
+                    .setArtist(args.getString(PlaybackCommands.EXTRA_QUEUE_ARTIST))
+                    .setAlbumTitle(args.getString(PlaybackCommands.EXTRA_QUEUE_ALBUM))
+                    .setArtworkUri(args.getString(PlaybackCommands.EXTRA_QUEUE_ARTWORK)?.toUri())
                     .setExtras(
                         Bundle().apply {
-                            putBoolean(VaporwavePlaybackService.EXTRA_USER_QUEUED, true)
-                            putLong(VaporwavePlaybackService.EXTRA_QUEUE_UID, System.nanoTime())
-                        }
-                    )
-                    .build()
-            )
-            .build()
+                            putBoolean(PlaybackCommands.EXTRA_USER_QUEUED, true)
+                            putLong(PlaybackCommands.EXTRA_QUEUE_UID, System.nanoTime())
+                        },
+                    ).build(),
+            ).build()
 
-        if (exoPlayer.mediaItemCount == 0) {
-            exoPlayer.setMediaItem(item)
-            exoPlayer.prepare()
-            return
-        }
-        val order = playOrder(exoPlayer)
-        val currentPosition = order.indexOf(exoPlayer.currentMediaItemIndex).coerceAtLeast(0)
-        var insertPosition = currentPosition + 1
-        while (insertPosition < order.size && isUserQueued(exoPlayer, order[insertPosition])) {
-            insertPosition++
-        }
-        if (!exoPlayer.shuffleModeEnabled) {
-            exoPlayer.addMediaItem(insertPosition, item)
-        } else {
-            val newIndex = exoPlayer.mediaItemCount
-            exoPlayer.addMediaItem(item)
-            order.add(insertPosition, newIndex)
-            exoPlayer.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order.toIntArray(), System.nanoTime()))
-        }
-    }
+    /** Moves between play-order positions; false if either position is outside the queue. */
+    fun move(
+        player: EnginePlayer,
+        from: Int,
+        to: Int,
+    ): Boolean = player.movePlayOrder(from, to)
 
-    /** Moves the item at play-order position [from] to play-order position [to]. */
-    fun move(exoPlayer: ExoPlayer, from: Int, to: Int) {
-        val order = playOrder(exoPlayer)
-        if (from !in order.indices || to !in order.indices || from == to) return
-        if (!exoPlayer.shuffleModeEnabled) {
-            exoPlayer.moveMediaItem(from, to)
-        } else {
-            order.add(to, order.removeAt(from))
-            exoPlayer.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order.toIntArray(), System.nanoTime()))
-        }
-    }
+    /** Makes the player play its items in [order] (indices into its list) while shuffle is on. */
+    fun setPlayOrder(
+        player: EnginePlayer,
+        order: List<Int>,
+    ) = player.setPlayOrder(order)
 
     /**
      * The player's items as indices, in the order they will play -- the shuffled order while
      * shuffle is on, otherwise just the list order. Walks the timeline the same way the player
      * itself advances, so it always matches what actually plays next.
      */
-    private fun playOrder(exoPlayer: ExoPlayer): MutableList<Int> {
-        val timeline = exoPlayer.currentTimeline
-        val order = ArrayList<Int>()
-        if (timeline.isEmpty) return order
-        val shuffle = exoPlayer.shuffleModeEnabled
-        var index = timeline.getFirstWindowIndex(shuffle)
-        while (index != C.INDEX_UNSET) {
-            order.add(index)
-            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffle)
-        }
-        return order
-    }
-
-    private fun isUserQueued(exoPlayer: ExoPlayer, index: Int): Boolean = exoPlayer.getMediaItemAt(index).mediaMetadata.extras?.getBoolean(VaporwavePlaybackService.EXTRA_USER_QUEUED) == true
+    fun playOrder(player: EnginePlayer): List<Int> = player.queue.playOrder
 }

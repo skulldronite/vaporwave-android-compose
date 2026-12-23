@@ -1,9 +1,8 @@
 package com.vui.vaporwave.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,12 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -32,20 +30,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.size.Size
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.ExtendedTrackMetadata
+import com.vui.vaporwave.model.formatSampleRate
+import com.vui.vaporwave.ui.components.ArtworkSquare
 import com.vui.vaporwave.ui.formatFileSize
 import com.vui.vaporwave.ui.rememberIsLandscape
+
+private const val LANDSCAPE_HERO_WEIGHT = 0.38f
+private const val LANDSCAPE_ROWS_WEIGHT = 0.62f
+private const val CD_BIT_DEPTH = 16
 
 /**
  * Read-only details for a single track: hero art (same treatment as album/artist detail), then
@@ -59,83 +58,33 @@ fun TrackDetailsScreen(
     extended: ExtendedTrackMetadata?,
     onBack: () -> Unit,
     onEditClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
+        modifier =
+            modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-            Text(
-                text = "Track Details",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            IconButton(onClick = onEditClick) {
-                Icon(imageVector = Icons.Default.Edit, contentDescription = "Edit track details")
-            }
-        }
+        TrackDetailsToolbar(onBack, onEditClick)
 
         val isLandscape = rememberIsLandscape()
-        val trackNumberText = if (track.trackNumber > 0) track.trackNumber.toString() else "Unknown"
-        val rows = listOf(
-            "Album" to track.album,
-            "Genre" to (extended?.genre?.takeIf { it.isNotBlank() } ?: "Unknown"),
-            "Track Length" to track.formattedDuration,
-            "Recording Date" to (extended?.recordingDate?.takeIf { it.isNotBlank() } ?: "Unknown"),
-            "Track Number" to trackNumberText,
-            "Format" to formatOnly(track),
-            "Bitrate" to formatBitrateRow(track, extended),
-            "Size of File" to formatFileSize(track.sizeBytes),
-            "Path of Storage" to (extended?.filePath ?: track.contentUri?.toString() ?: "Unknown")
-        )
+        val rows = remember(track, extended) { detailRows(track, extended) }
 
         if (isLandscape) {
-            // Landscape: artwork/title/artist on the left, the detail rows on the right.
-            Row(modifier = Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier
-                        .weight(0.38f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    TrackHero(track = track, artSize = 170.dp)
-                }
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(0.62f)
-                        .fillMaxHeight(),
-                    contentPadding = PaddingValues(bottom = 16.dp)
-                ) {
-                    items(rows) { (label, value) ->
-                        DetailRow(label = label, value = value)
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    }
-                }
-            }
+            LandscapeDetails(track, rows)
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 32.dp)
+                contentPadding = PaddingValues(bottom = 32.dp),
             ) {
                 item {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 32.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 32.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         TrackHero(track = track, artSize = 200.dp)
                         Spacer(modifier = Modifier.height(24.dp))
@@ -151,96 +100,163 @@ fun TrackDetailsScreen(
     }
 }
 
-/** Artwork + title + artist, shared by the portrait list header and the landscape left pane. */
+/** Artwork, title and artist on the left, the detail rows on the right. */
 @Composable
-private fun TrackHero(track: AudioTrack, artSize: Dp) {
-    Box(
-        modifier = Modifier
-            .size(artSize)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.MusicNote,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.size(64.dp)
-        )
-        if (track.artworkUri != null) {
-            val context = LocalContext.current
-            AsyncImage(
-                model = remember(track.artworkUri) {
-                    ImageRequest.Builder(context)
-                        .data(track.artworkUri)
-                        .size(Size(400, 400))
-                        .build()
-                },
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
+private fun LandscapeDetails(
+    track: AudioTrack,
+    rows: List<Pair<String, String>>,
+) {
+    Row(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier =
+                Modifier
+                    .weight(LANDSCAPE_HERO_WEIGHT)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            TrackHero(track = track, artSize = 170.dp)
+        }
+        LazyColumn(
+            modifier =
+                Modifier
+                    .weight(LANDSCAPE_ROWS_WEIGHT)
+                    .fillMaxHeight(),
+            contentPadding = PaddingValues(bottom = 16.dp),
+        ) {
+            items(rows) { (label, value) ->
+                DetailRow(label = label, value = value)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            }
         }
     }
+}
+
+/** Artwork + title + artist, shared by the portrait list header and the landscape left pane. */
+@Composable
+private fun ColumnScope.TrackHero(
+    track: AudioTrack,
+    artSize: Dp,
+) {
+    ArtworkSquare(track.artworkUri, Icons.Default.MusicNote, artSize, placeholderSize = 64.dp)
     Spacer(modifier = Modifier.height(16.dp))
     Text(
         text = track.title,
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
-        maxLines = 3
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
     )
     Text(
         text = track.artist,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center
+        textAlign = TextAlign.Center,
     )
 }
 
 @Composable
-private fun DetailRow(label: String, value: String) {
+private fun DetailRow(
+    label: String,
+    value: String,
+) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp)
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 12.dp),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyLarge
-        )
+        SelectionContainer {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
     }
 }
 
 /**
- * Format badge + bit depth only -- sample rate and bitrate live in their own "Bitrate" row now,
- * so unlike track.technicalDetails (which folds all of that together), this deliberately leaves
- * both out.
+ * Format badge + bit depth only -- sample rate and bitrate live in their own "Bitrate" row, so
+ * unlike track.technicalDetails (which folds all of that together), this leaves both out.
  */
 private fun formatOnly(track: AudioTrack): String {
     val parts = mutableListOf(track.formatBadge)
-    if (track.bitDepth > 16) {
+    if (track.bitDepth > CD_BIT_DEPTH) {
         parts.add("${track.bitDepth}-bit")
     }
     return parts.joinToString(" · ")
 }
 
 /**
- * Standalone bitrate-then-sample-rate row, separate from formatWithBitrate above (which folds
- * bitrate into the combined Format string) -- same fallback chain (scanned value first, then the
- * on-demand fetch behind Track Details) for bitrate, plus the sample rate on its own.
+ * Bitrate then sample rate: the scanned bitrate and sample rate where there are any, otherwise the ones fetched
+ * on demand for this screen.
  */
-private fun formatBitrateRow(track: AudioTrack, extended: ExtendedTrackMetadata?): String {
+private fun formatBitrateRow(
+    track: AudioTrack,
+    extended: ExtendedTrackMetadata?,
+): String {
     val bitrateKbps = track.bitrateKbps.takeIf { it > 0 } ?: extended?.bitrateKbps?.takeIf { it > 0 }
-    val sampleRateKhz = track.sampleRateHz.takeIf { it > 0 }?.let { it / 1000f }
+    val sampleRateHz = track.sampleRateHz.takeIf { it > 0 } ?: extended?.sampleRateHz?.takeIf { it > 0 }
     return listOfNotNull(
         bitrateKbps?.let { "$it kbps" },
-        sampleRateKhz?.let { khz -> if (khz == khz.toInt().toFloat()) "${khz.toInt()} kHz" else "%.1f kHz".format(khz) }
+        sampleRateHz?.let(::formatSampleRate),
     ).joinToString(" · ").ifBlank { "Unknown" }
+}
+
+/**
+ * The label/value rows. The fields fetched on demand read "Loading..." until that fetch lands (it
+ * arrives as [extended]), and only then "Unknown" for anything the file doesn't have.
+ */
+private fun detailRows(
+    track: AudioTrack,
+    extended: ExtendedTrackMetadata?,
+): List<Pair<String, String>> {
+    val missing = if (extended == null) "Loading..." else "Unknown"
+    return listOf(
+        "Album" to track.album,
+        "Genre" to (extended?.genre?.takeIf { it.isNotBlank() } ?: missing),
+        "Track Length" to track.formattedDuration,
+        "Recording Date" to (extended?.recordingDate?.takeIf { it.isNotBlank() } ?: missing),
+        "Track Number" to if (track.trackNumber > 0) track.trackNumber.toString() else "Unknown",
+        "Format" to formatOnly(track),
+        "Bitrate" to formatBitrateRow(track, extended),
+        "Size of File" to formatFileSize(track.sizeBytes),
+        "Path of Storage" to
+            (extended?.filePath ?: if (extended == null) missing else track.contentUri?.toString() ?: "Unknown"),
+    )
+}
+
+@Composable
+private fun TrackDetailsToolbar(
+    onBack: () -> Unit,
+    onEditClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+        }
+        Text(
+            text = "Track Details",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        IconButton(onClick = onEditClick) {
+            Icon(imageVector = Icons.Default.Edit, contentDescription = "Edit track details")
+        }
+    }
 }

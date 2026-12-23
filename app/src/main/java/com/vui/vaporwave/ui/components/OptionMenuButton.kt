@@ -19,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
 /**
  * A text button showing the [selected] option's icon and label that opens a menu of [options],
@@ -27,25 +29,26 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun <T> OptionMenuButton(
     selected: T,
-    options: List<T>,
+    options: ImmutableList<T>,
     label: (T) -> String,
     icon: (T) -> ImageVector,
-    onSelected: (T) -> Unit
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var isExpanded by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier = modifier) {
         TextButton(onClick = { isExpanded = true }) {
             Icon(
                 imageVector = icon(selected),
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.size(6.dp))
             Text(label(selected), style = MaterialTheme.typography.labelMedium)
         }
         DropdownMenu(
             expanded = isExpanded,
-            onDismissRequest = { isExpanded = false }
+            onDismissRequest = { isExpanded = false },
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
@@ -57,9 +60,9 @@ fun <T> OptionMenuButton(
                         }
                     },
                     onClick = {
-                        onSelected(option)
+                        onSelect(option)
                         isExpanded = false
-                    }
+                    },
                 )
             }
         }

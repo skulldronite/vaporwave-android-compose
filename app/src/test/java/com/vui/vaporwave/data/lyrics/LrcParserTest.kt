@@ -5,7 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LrcParserTest {
-
     @Test
     fun parse_readsTimestampsInMilliseconds() {
         val lines = LrcParser.parse("[01:02.50]Hello\n[00:05]World")
@@ -29,7 +28,11 @@ class LrcParserTest {
 
     @Test
     fun parse_ignoresMetadataTagsBlankLinesAndEmptyLyrics() {
-        val text = "[ti:Song]\n[ar:Artist]\n\n[00:01.00]\n[00:02.00]  Real  "
+        val text = """[ti:Song]
+[ar:Artist]
+
+[00:01.00]
+[00:02.00]  Real  """
         val lines = LrcParser.parse(text)
         assertEquals(1, lines.size)
         assertEquals("Real", lines.single().text)
@@ -38,5 +41,33 @@ class LrcParserTest {
     @Test
     fun parse_emptyInputGivesNoLines() {
         assertTrue(LrcParser.parse("").isEmpty())
+    }
+
+    @Test
+    fun parse_acceptsOneAndThreeDigitMinutes() {
+        val lines = LrcParser.parse("[1:05.00]short\n[100:00.00]long")
+        assertEquals(listOf(65_000L, 6_000_000L), lines.map { it.timestampMs })
+    }
+
+    @Test
+    fun parse_appliesTheOffsetTag() {
+        // A positive offset makes the lyrics appear sooner; nothing goes below zero.
+        val lines = LrcParser.parse("[offset:+500]\n[00:01.00]a\n[00:00.20]b")
+        assertEquals(listOf(0L, 500L), lines.map { it.timestampMs })
+    }
+
+    @Test
+    fun parse_preservesTimeTagsInsideLyricText() {
+        val lines = LrcParser.parse("  [00:01]Look at [01:23] on the clock")
+
+        assertEquals(1_000L, lines.single().timestampMs)
+        assertEquals("Look at [01:23] on the clock", lines.single().text)
+    }
+
+    @Test
+    fun parse_saturatesAnOffsetThatWouldOverflow() {
+        val lines = LrcParser.parse("[offset:${Long.MIN_VALUE}]\n[00:01]Later")
+
+        assertEquals(Long.MAX_VALUE, lines.single().timestampMs)
     }
 }

@@ -1,0 +1,3 @@
+# Vendored code is never analyzed.
+InheritParentConfig: false
+Checks: '-*'

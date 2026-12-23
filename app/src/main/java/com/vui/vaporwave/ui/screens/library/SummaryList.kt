@@ -1,7 +1,5 @@
 package com.vui.vaporwave.ui.screens.library
 
-import android.net.Uri
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,17 +38,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.size.Size
 import com.vui.vaporwave.model.AlbumSummary
 import com.vui.vaporwave.model.ArtistSummary
 import com.vui.vaporwave.model.GenreSummary
+import com.vui.vaporwave.model.LibrarySummary
+import com.vui.vaporwave.ui.components.rememberArtworkRequest
+import com.vui.vaporwave.ui.songCountLabel
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
 /**
  * The Albums, Genres and Artists tabs share one layout: a sortable list of named rows with a
@@ -60,20 +60,18 @@ import com.vui.vaporwave.model.GenreSummary
  * toolbar's collapse animation, right as scrolling starts.
  */
 @Composable
-private fun <T> SummaryList(
-    items: List<T>,
+private fun <T : LibrarySummary> SummaryList(
+    items: ImmutableList<T>,
     emptyIcon: ImageVector,
     emptyMessage: String,
-    name: (T) -> String,
+    itemKey: (T) -> String,
     subtitle: (T) -> String,
-    artworkUri: (T) -> Uri?,
-    sort: (List<T>, LibrarySortOption) -> List<T>,
-    onItemClick: (String) -> Unit,
+    onItemClick: (T) -> Unit,
     onShuffleClick: () -> Unit,
     modifier: Modifier = Modifier,
     thumbnailShape: Shape = RoundedCornerShape(10.dp),
     listTopPadding: Dp = 8.dp,
-    rowVerticalPadding: Dp = 8.dp
+    rowVerticalPadding: Dp = 8.dp,
 ) {
     if (items.isEmpty()) {
         EmptyLibrarySection(icon = emptyIcon, message = emptyMessage, modifier = modifier)
@@ -81,179 +79,130 @@ private fun <T> SummaryList(
     }
 
     var sortOption by remember { mutableStateOf(LibrarySortOption.NAME) }
-    val sortedItems = remember(items, sortOption) { sort(items, sortOption) }
+    val sortedItems =
+        remember(items, sortOption) {
+            sortSummaries(items, sortOption, { it.name }, { it.trackCount })
+        }
 
     val listState = rememberLazyListState()
     val canScroll by remember {
         derivedStateOf { listState.layoutInfo.totalItemsCount > listState.layoutInfo.visibleItemsInfo.size }
     }
-    val names = remember(sortedItems) { sortedItems.map(name) }
-    val (highlightedName, onAlphabetJump) = rememberNameHighlight(names, listState, indexOffset = 1)
-
+    val names = remember(sortedItems) { sortedItems.map { it.name }.toImmutableList() }
+    val (highlightedName, onAlphabetJump) =
+        rememberNameHighlight(names, listState, indexOffset = 1)
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                bottom = rememberListBottomPadding(),
-                top = listTopPadding,
-                start = 8.dp,
-                end = if (canScroll) alphabetScrollbarReserve() else 8.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            contentPadding =
+                PaddingValues(
+                    bottom = rememberListBottomPadding(),
+                    top = listTopPadding,
+                    start = 8.dp,
+                    end = if (canScroll) alphabetScrollbarReserve() else 8.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item(key = "toolbar", contentType = "toolbar") {
                 LibraryToolbar(
                     sortOption = sortOption,
-                    onSortOptionSelected = { sortOption = it },
+                    onSortOptionSelect = { sortOption = it },
                     onShuffleClick = onShuffleClick,
-                    availableSortOptions = SUMMARY_SORT_OPTIONS
+                    availableSortOptions = remember(SUMMARY_SORT_OPTIONS) { (SUMMARY_SORT_OPTIONS).toImmutableList() },
                 )
             }
 
-            items(sortedItems, key = name) { item ->
-                val itemName = name(item)
-                val backgroundColor by animateColorAsState(
-                    targetValue = if (itemName == highlightedName) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                    } else {
-                        Color.Transparent
-                    },
-                    label = "summary_bg"
+            items(sortedItems, key = itemKey) { item ->
+                SummaryRow(
+                    item = item,
+                    subtitle = subtitle(item),
+                    isHighlighted = item.name == highlightedName,
+                    placeholderIcon = emptyIcon,
+                    thumbnailShape = thumbnailShape,
+                    verticalPadding = rowVerticalPadding,
+                    onClick = { onItemClick(item) },
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(backgroundColor)
-                        .clickable { onItemClick(itemName) }
-                        .padding(start = 8.dp, top = rowVerticalPadding, bottom = rowVerticalPadding),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(thumbnailShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = emptyIcon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.outline,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        val artwork = artworkUri(item)
-                        if (artwork != null) {
-                            val context = LocalContext.current
-                            AsyncImage(
-                                model = remember(artwork) {
-                                    ImageRequest.Builder(context)
-                                        .data(artwork)
-                                        .size(Size(128, 128))
-                                        .build()
-                                },
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.size(14.dp))
-                    Column {
-                        Text(
-                            text = itemName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = subtitle(item),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
             }
         }
 
         if (canScroll) {
-            AlphabetScrollbar(
-                labels = names,
-                onJump = onAlphabetJump,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-            )
+            SummaryAlphabetScrollbar(names, onAlphabetJump)
         }
     }
 }
 
 @Composable
 internal fun AlbumsList(
-    albums: List<AlbumSummary>,
-    onAlbumClick: (String) -> Unit,
+    albums: ImmutableList<AlbumSummary>,
+    onAlbumClick: (AlbumSummary) -> Unit,
     onShuffleClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    emptyMessage: String = "No albums found",
 ) {
     SummaryList(
         items = albums,
         emptyIcon = Icons.Default.Album,
-        emptyMessage = "No albums found",
-        name = { it.name },
-        subtitle = { "${it.artist} • ${it.trackCount} songs" },
-        artworkUri = { it.artworkUri },
-        sort = { items, option -> sortSummaries(items, option, { it.name }, { it.trackCount }) },
+        emptyMessage = emptyMessage,
+        itemKey = { it.key },
+        subtitle = { "${it.artist} • ${songCountLabel(it.trackCount)}" },
         onItemClick = onAlbumClick,
         onShuffleClick = onShuffleClick,
-        modifier = modifier
+        modifier = modifier,
     )
 }
 
 @Composable
 internal fun GenresList(
-    genres: List<GenreSummary>,
+    genres: ImmutableList<GenreSummary>,
     onGenreClick: (String) -> Unit,
     onShuffleClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    emptyMessage: String = "No genres found",
 ) {
     SummaryList(
         items = genres,
         emptyIcon = Icons.Default.Category,
-        emptyMessage = "No genres found",
-        name = { it.name },
-        subtitle = { "${it.trackCount} songs" },
-        artworkUri = { it.artworkUri },
-        sort = { items, option -> sortSummaries(items, option, { it.name }, { it.trackCount }) },
-        onItemClick = onGenreClick,
+        emptyMessage = emptyMessage,
+        itemKey = { it.name },
+        subtitle = { songCountLabel(it.trackCount) },
+        onItemClick = { onGenreClick(it.name) },
         onShuffleClick = onShuffleClick,
-        modifier = modifier
+        modifier = modifier,
     )
 }
 
 @Composable
 internal fun ArtistsList(
-    artists: List<ArtistSummary>,
+    artists: ImmutableList<ArtistSummary>,
     onArtistClick: (String) -> Unit,
     onShuffleClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    emptyMessage: String = "No artists found",
 ) {
     SummaryList(
         items = artists,
         emptyIcon = Icons.Default.Person,
-        emptyMessage = "No artists found",
-        name = { it.name },
-        subtitle = { "${it.trackCount} songs" },
-        artworkUri = { it.artworkUri },
-        sort = { items, option -> sortSummaries(items, option, { it.name }, { it.trackCount }) },
-        onItemClick = onArtistClick,
+        emptyMessage = emptyMessage,
+        itemKey = { it.name },
+        subtitle = { songCountLabel(it.trackCount) },
+        onItemClick = { onArtistClick(it.name) },
         onShuffleClick = onShuffleClick,
         modifier = modifier,
         thumbnailShape = CircleShape,
         listTopPadding = 4.dp,
-        rowVerticalPadding = 10.dp
+        rowVerticalPadding = 10.dp,
+    )
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.SummaryAlphabetScrollbar(
+    labels: ImmutableList<String>,
+    onJump: (Int) -> Unit,
+) {
+    AlphabetScrollbar(
+        labels = labels,
+        onJump = onJump,
+        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
     )
 }

@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.media.audiofx.AudioEffect
-import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
@@ -14,15 +13,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.toColorInt
+import com.vui.vaporwave.data.takeReadAccess
 import com.vui.vaporwave.model.ThemeMode
 import com.vui.vaporwave.ui.MusicViewModel
 import com.vui.vaporwave.ui.app.AppRoot
+import com.vui.vaporwave.ui.app.MainApp
 
 class MainActivity : ComponentActivity() {
-
     private val viewModel: MusicViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,7 +35,7 @@ class MainActivity : ComponentActivity() {
         // window's first frame is actually presented -- replacing that static guess with the
         // real computed color the moment enough app code has run to know it (a synchronous prefs
         // read, not the ViewModel's usual async settings load).
-        window.setBackgroundDrawable(computeLaunchWindowBackgroundColor().toDrawable())
+        applyLaunchWindowBackground()
 
         enableEdgeToEdge()
         // The manifest already declares adjustNothing, but some OEM skins (observed on a Vivo
@@ -45,17 +44,28 @@ class MainActivity : ComponentActivity() {
         // card, pushing content up twice. Setting it again here forces the real window flag.
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
 
-        // Handle external audio file if opened via Intent VIEW
-        handleIncomingIntent(intent)
+        // An external file is opened once: a restored activity still carries the intent that started it.
+        if (savedInstanceState == null) handleIncomingIntent(intent)
 
         setContent {
             AppRoot(
-                viewModel = viewModel,
+                theme = viewModel.theme,
                 window = window,
-                takePersistableReadPermission = ::takePersistableReadPermission,
-                onOpenSystemEqualizer = ::openSystemEqualizer
-            )
+            ) {
+                MainApp(viewModel = viewModel, onOpenSystemEqualizer = ::openSystemEqualizer)
+            }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // uiMode is handled here rather than by recreating the activity, so the day/night
+        // background has to follow the system setting by hand.
+        applyLaunchWindowBackground()
+    }
+
+    private fun applyLaunchWindowBackground() {
+        window.setBackgroundDrawable(computeLaunchWindowBackgroundColor().toDrawable())
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -71,16 +81,18 @@ class MainActivity : ComponentActivity() {
      * hardcoded literals matching what it will resolve to.
      */
     private fun computeLaunchWindowBackgroundColor(): Int {
-        val themeMode = viewModel.theme.themeModeSync()
-        val systemInDarkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        val effectiveDarkTheme = when (themeMode) {
-            ThemeMode.SYSTEM -> systemInDarkTheme
-            ThemeMode.LIGHT -> false
-            ThemeMode.DARK -> true
-        }
+        val themeMode = viewModel.theme.themeMode.value
+        val systemInDarkTheme =
+            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        val effectiveDarkTheme =
+            when (themeMode) {
+                ThemeMode.SYSTEM -> systemInDarkTheme
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
         return when {
-            effectiveDarkTheme && viewModel.theme.useOledBlackSync() -> Color.BLACK
+            effectiveDarkTheme && viewModel.theme.useOledBlack.value -> Color.BLACK
             effectiveDarkTheme -> "#FF0B0813".toColorInt()
             else -> "#FFFCF7FD".toColorInt()
         }
@@ -89,7 +101,7 @@ class MainActivity : ComponentActivity() {
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_VIEW) {
             intent.data?.let { uri ->
-                takePersistableReadPermission(uri)
+                contentResolver.takeReadAccess(uri)
                 viewModel.openAndPlayUri(uri)
             }
         }
@@ -101,28 +113,15 @@ class MainActivity : ComponentActivity() {
     // all (stock AOSP emulators, some budget OEMs), so this must fail quietly with a Toast rather
     // than crash on ActivityNotFoundException.
     private fun openSystemEqualizer() {
-        val intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-            putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-            putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-        }
+        val intent =
+            Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
+                putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+                putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+            }
         try {
             startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
+        } catch (_: ActivityNotFoundException) {
             Toast.makeText(this, "No equalizer app found on this device", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    // Without this, a picked/opened file's read access dies with the app process -- fine for
-    // playing it right now, but "Recently Opened Audio" (Files page) needs to be able to re-open
-    // the same uri in a future session too. Wrapped: not every provider (and not every
-    // ACTION_VIEW-supplied uri) supports a persistable grant, and this must never block actually
-    // opening/playing the file just because the grant couldn't be persisted.
-    private fun takePersistableReadPermission(uri: Uri) {
-        try {
-            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } catch (e: SecurityException) {
-            // Not persistable -- the file still opens and plays now, it just may not be
-            // re-openable from Recently Opened Audio after this process dies.
         }
     }
 }

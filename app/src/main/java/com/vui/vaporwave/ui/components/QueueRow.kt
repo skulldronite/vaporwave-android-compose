@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,73 +13,56 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.size.Size
 import com.vui.vaporwave.model.QueueEntry
 
+/**
+ * One row of the queue: cover, title and artist, and a drag handle at the end. Dragging is the touch
+ * way to reorder, so [onMoveUp] and [onMoveDown] (null where the row can't move that way) give a
+ * screen reader the same thing as actions.
+ */
 @Composable
 internal fun QueueRow(
     entry: QueueEntry,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    handleModifier: Modifier = Modifier
+    handleModifier: Modifier = Modifier,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val track = entry.track
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (entry.isCurrent) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                } else {
-                    androidx.compose.ui.graphics.Color.Transparent
-                }
-            )
-            .clickable(onClick = onClick)
-            .padding(start = 6.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.MusicNote,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.size(18.dp)
-            )
-            if (track.artworkUri != null) {
-                val context = LocalContext.current
-                AsyncImage(
-                    model = remember(track.artworkUri) {
-                        ImageRequest.Builder(context).data(track.artworkUri).size(Size(96, 96)).build()
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                    if (entry.isCurrent) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    } else {
+                        Color.Transparent
                     },
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            }
-        }
+                ).queueAccessibility(entry.isCurrent, onMoveUp, onMoveDown)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(start = 6.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ArtworkThumbnail(uri = track.artworkUri, size = 36.dp, cornerRadius = 6.dp)
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -89,27 +71,51 @@ internal fun QueueRow(
                 fontWeight = if (entry.isCurrent) FontWeight.Bold else FontWeight.Medium,
                 color = if (entry.isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = track.artist,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
         // The drag handle gets a generous touch area of its own, so grabbing it doesn't compete
         // with tapping the row (jump to song) or scrolling the list.
         Box(
-            modifier = handleModifier.size(width = 44.dp, height = 44.dp),
-            contentAlignment = Alignment.Center
+            modifier = handleModifier.size(48.dp),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Default.DragHandle,
                 contentDescription = "Drag to reorder",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
+
+private fun Modifier.queueAccessibility(
+    isCurrent: Boolean,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
+): Modifier =
+    this.semantics {
+        if (isCurrent) stateDescription = "Now playing"
+        customActions =
+            listOfNotNull(
+                onMoveUp?.let { move ->
+                    CustomAccessibilityAction("Move up") {
+                        move()
+                        true
+                    }
+                },
+                onMoveDown?.let { move ->
+                    CustomAccessibilityAction("Move down") {
+                        move()
+                        true
+                    }
+                },
+            )
+    }

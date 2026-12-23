@@ -1,70 +1,48 @@
 package com.vui.vaporwave.data.lyrics
 
+import com.vui.vaporwave.data.tagging.ByteIo
+
 /**
- * Reads the `LYRICS` (or `UNSYNCEDLYRICS`) Vorbis comment field from a FLAC file's
- * VORBIS_COMMENT metadata block. Mirrors the block-walking conventions
- * [com.vui.vaporwave.data.tagging.FlacTagWriter] already writes.
+ * Reads the `LYRICS` (or `UNSYNCEDLYRICS`) Vorbis comment field from the body of a FLAC file's
+ * VORBIS_COMMENT metadata block. Locating that block in the file is [EmbeddedLyricsReader]'s job.
+ * Every length in the block is checked against the block's own size, so a corrupt file yields
+ * null rather than an out-of-bounds read.
  */
 object FlacLyricsReader {
-    private const val MAGIC = "fLaC"
-    private const val TYPE_VORBIS_COMMENT = 4
-
-    fun read(bytes: ByteArray): String? {
-        if (bytes.size < 4 || String(bytes, 0, 4, Charsets.US_ASCII) != MAGIC) return null
-
-        var offset = 4
-        while (offset + 4 <= bytes.size) {
-            val headerByte = bytes[offset].toInt() and 0xFF
-            val isLast = (headerByte and 0x80) != 0
-            val type = headerByte and 0x7F
-            val length = be24(bytes, offset + 1)
-            val dataStart = offset + 4
-            val dataEnd = dataStart + length
-            if (dataEnd > bytes.size) return null
-
-            if (type == TYPE_VORBIS_COMMENT) {
-                return parseVorbisComment(bytes, dataStart, dataEnd)
-            }
-            offset = dataEnd
-            if (isLast) break
-        }
-        return null
+    fun readVorbisComment(body: ByteArray): String? {
+        val vendorLength = body.takeIf { it.size >= 2 * Int.SIZE_BYTES }?.let { ByteIo.readLe32(it, 0) }
+        return vendorLength
+            ?.takeIf { it >= 0 && it <= body.size - 2 * Int.SIZE_BYTES }
+            ?.let { firstLyrics(body, Int.SIZE_BYTES + it) }
     }
 
-    private fun parseVorbisComment(bytes: ByteArray, start: Int, end: Int): String? {
-        var pos = start
-        if (pos + 4 > end) return null
-        val vendorLen = le32(bytes, pos)
-        pos += 4 + vendorLen
-        if (pos + 4 > end) return null
-        val count = le32(bytes, pos)
-        pos += 4
-
-        repeat(count) {
-            if (pos + 4 > end) return null
-            val len = le32(bytes, pos)
-            pos += 4
-            if (len < 0 || pos + len > end) return null
-            val comment = String(bytes, pos, len, Charsets.UTF_8)
-            pos += len
-
-            val eq = comment.indexOf('=')
-            if (eq > 0) {
-                val key = comment.substring(0, eq)
-                if (key.equals("LYRICS", ignoreCase = true) || key.equals("UNSYNCEDLYRICS", ignoreCase = true)) {
-                    comment.substring(eq + 1).trim().takeIf { it.isNotEmpty() }?.let { return it }
-                }
-            }
+    private fun firstLyrics(
+        body: ByteArray,
+        countPosition: Int,
+    ): String? {
+        val count = ByteIo.readLe32(body, countPosition)
+        var pos = countPosition + Int.SIZE_BYTES
+        var index = 0
+        var lyrics: String? = null
+        while (index < count && lyrics == null && body.size - pos >= Int.SIZE_BYTES) {
+            val length = ByteIo.readLe32(body, pos)
+            pos += Int.SIZE_BYTES
+            if (length < 0 || length > body.size - pos) break
+            lyrics = lyricValue(String(body, pos, length, Charsets.UTF_8))
+            pos += length
+            index++
         }
-        return null
+        return lyrics
     }
 
-    private fun be24(bytes: ByteArray, offset: Int): Int = ((bytes[offset].toInt() and 0xFF) shl 16) or
-        ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
-        (bytes[offset + 2].toInt() and 0xFF)
-
-    private fun le32(bytes: ByteArray, offset: Int): Int = (bytes[offset].toInt() and 0xFF) or
-        ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
-        ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
-        ((bytes[offset + 3].toInt() and 0xFF) shl 24)
+    private fun lyricValue(comment: String): String? {
+        val separator = comment.indexOf('=')
+        if (separator <= 0) return null
+        val key = comment.substring(0, separator)
+        return if (key.equals("LYRICS", ignoreCase = true) || key.equals("UNSYNCEDLYRICS", ignoreCase = true)) {
+            comment.substring(separator + 1).trim().takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
+    }
 }

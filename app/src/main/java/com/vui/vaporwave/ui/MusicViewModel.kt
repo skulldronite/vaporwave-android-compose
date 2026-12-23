@@ -7,11 +7,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.data.TrackDeleteResult
+import com.vui.vaporwave.data.releaseReadAccess
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.ExtendedTrackMetadata
 import com.vui.vaporwave.ui.playback.LyricsState
 import com.vui.vaporwave.ui.playback.PlaybackEffects
 import com.vui.vaporwave.ui.playback.PlaybackState
+import com.vui.vaporwave.ui.playback.PlaybackStatus
 import com.vui.vaporwave.ui.playback.PlayerConnection
 import com.vui.vaporwave.ui.playback.PlayerEvents
 import com.vui.vaporwave.ui.playback.QueueController
@@ -22,8 +24,11 @@ import com.vui.vaporwave.ui.state.NavigationState
 import com.vui.vaporwave.ui.state.ThemeSettings
 import com.vui.vaporwave.ui.state.UserData
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -32,45 +37,78 @@ import kotlinx.coroutines.launch
  * and [transport] -- and itself keeps only what spans several of them: loading the library,
  * opening an external file, deleting a track and the connection to the playback service.
  */
-class MusicViewModel(application: Application) : AndroidViewModel(application) {
-
+class MusicViewModel(
+    application: Application,
+) : AndroidViewModel(application) {
     private val repository = MusicRepository(application)
 
     val theme = ThemeSettings(viewModelScope, repository)
     val navigation = NavigationState(viewModelScope, repository)
-    val userData = UserData(viewModelScope, repository)
-    val library = LibraryState(
-        viewModelScope,
-        navigation.debouncedSearchQuery,
-        userData.favouriteTrackIds,
-        userData.playStats
-    )
+    val userData =
+        UserData(viewModelScope, repository) { dropped -> application.contentResolver.releaseReadAccess(dropped) }
+    val library =
+        LibraryState(
+            viewModelScope,
+            navigation.debouncedSearchQuery,
+            userData.favouriteTrackIds,
+            userData.playStats,
+        )
     val metadata = MetadataEditing(application, viewModelScope, repository) { loadTracks(force = true) }
 
     private val playbackState = PlaybackState()
     private val player = PlayerConnection(application)
 
     val currentTrack: StateFlow<AudioTrack?> = playbackState.currentTrackFlow.asStateFlow()
+
+    /** Whether anything is loaded in the player, for screens that only need to know that much. */
+    val hasCurrentTrack: StateFlow<Boolean> =
+        currentTrack
+            .map {
+                it != null
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val isPlaying: StateFlow<Boolean> = playbackState.isPlayingFlow.asStateFlow()
     val playbackPosition: StateFlow<Long> = playbackState.positionFlow.asStateFlow()
     val duration: StateFlow<Long> = playbackState.durationFlow.asStateFlow()
     val repeatMode: StateFlow<Int> = playbackState.repeatModeFlow.asStateFlow()
     val isShuffleEnabled: StateFlow<Boolean> = playbackState.shuffleFlow.asStateFlow()
 
+    /** The system media volume as 0-100, muted as 0. */
+    val volumePercent: StateFlow<Int> = playbackState.volumePercentFlow.asStateFlow()
+
+    val playback =
+        PlaybackStatus(
+            currentTrack,
+            hasCurrentTrack,
+            isPlaying,
+            playbackPosition,
+            duration,
+            repeatMode,
+            isShuffleEnabled,
+            volumePercent,
+        )
+
     val lyricsState = LyricsState(viewModelScope, repository, currentTrack)
     val effects = PlaybackEffects(viewModelScope, repository, player)
     val playbackQueue = QueueController(application, viewModelScope, player, library, playbackState)
-    val transport = TransportControls(player, playbackState, playbackQueue, repository)
-    private val playerEvents = PlayerEvents(viewModelScope, player, playbackState, playbackQueue, effects, library, userData)
+    val transport = TransportControls(viewModelScope, player, playbackState, playbackQueue, repository)
+    private val playerEvents = PlayerEvents(viewModelScope, player, playbackState, playbackQueue, effects, userData)
 
+    private var openFileJob: Job? = null
     private var loadJob: Job? = null
     private var hasLoadedTracks = false
+    private var rescanRequested = false
 
     init {
         player.connect { controller ->
             playerEvents.attach(controller)
-            effects.restorePreferences(controller.playbackParameters)
-            transport.restorePreferences(controller)
+            // The saved settings come off disk first, and the controller may have gone by then.
+            viewModelScope.launch {
+                val saved = repository.playback.loadSettings()
+                if (controller.isConnected) {
+                    effects.restorePreferences(controller.playbackParameters, saved)
+                    transport.restorePreferences(controller, saved)
+                }
+            }
             // The service's own in-memory equalizer state resets to defaults whenever its
             // process is (re)created, independent of loadPersistedState()'s own timing --
             // reapplying here covers a fresh/restarted service reconnecting after the
@@ -86,7 +124,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             userData.loadPersisted()
             navigation.loadPersisted()
-            theme.loadPersisted()
             effects.loadPersisted()
             lyricsState.loadPersisted()
             // Play stats and the scanned library (loadTracks, running concurrently) can finish in
@@ -104,10 +141,17 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      * loaded concurrently with this, in no guaranteed order -- haven't finished yet.
      */
     private fun restoreLastPlayedTrackIfNeeded() {
-        if (playbackState.currentTrackFlow.value != null) return
-        val lastPlayedId = userData.playStats.value.values.maxByOrNull { it.lastPlayedAt }?.trackId ?: return
-        val track = library.trackById[lastPlayedId] ?: library.externalTrackById[lastPlayedId] ?: return
-        playbackState.currentTrackFlow.value = track
+        val nothingShown = playbackState.currentTrackFlow.value == null
+        val lastPlayedId =
+            if (nothingShown) {
+                userData.playStats.value.values
+                    .maxByOrNull { it.lastPlayedAt }
+                    ?.trackId
+            } else {
+                null
+            }
+        val track = lastPlayedId?.let { library.trackById[it] ?: library.externalTrackById[it] }
+        if (track != null) playbackState.currentTrackFlow.value = track
     }
 
     /**
@@ -118,15 +162,34 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      * [force] is for the explicit "rescan library" action, which must always re-read the disk.
      */
     fun loadTracks(force: Boolean = false) {
-        if (loadJob?.isActive == true) return
+        if (loadJob?.isActive == true) {
+            // The scan under way may have read the disk before this change; run once more after it.
+            if (force) rescanRequested = true
+            return
+        }
         if (hasLoadedTracks && !force) return
-        loadJob = viewModelScope.launch {
-            val localTracks = repository.scanner.scanLocalTracks()
-            applyLoadedTracks(localTracks)
-            // Only counts as loaded if it actually returned something: on a first-ever launch the
-            // init scan runs before the permission is granted and legitimately comes back empty,
-            // and that must not suppress the rescan the permission callback then triggers.
-            hasLoadedTracks = localTracks.isNotEmpty()
+        // A rescan can change which lyrics files exist, or the tags that carry them.
+        if (force) repository.lyrics.clearCache()
+        loadJob =
+            viewModelScope.launch {
+                library.setScanning(true)
+                try {
+                    val localTracks = repository.scanner.scanLocalTracks()
+                    applyLoadedTracks(localTracks)
+                    if (force) lyricsState.refresh()
+                    // Only counts as loaded if it actually returned something: on a first-ever launch
+                    // the init scan runs before the permission is granted and legitimately comes back
+                    // empty, and that must not suppress the rescan the permission callback then triggers.
+                    hasLoadedTracks = localTracks.isNotEmpty()
+                } finally {
+                    library.setScanning(false)
+                }
+            }
+        loadJob?.invokeOnCompletion {
+            if (rescanRequested) {
+                rescanRequested = false
+                loadTracks(force = true)
+            }
         }
     }
 
@@ -153,26 +216,34 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      * Directly resolves and plays any external audio file chosen via SAF file picker or intent.
      */
     fun openAndPlayUri(uri: Uri) {
-        viewModelScope.launch {
-            val track = repository.resolver.resolveTrackFromUri(uri)
-            if (track != null) {
+        openFileJob?.cancel()
+        openFileJob =
+            viewModelScope.launch {
+                val track = repository.resolver.resolveTrackFromUri(uri)
+                if (track == null) {
+                    showToast("Couldn't open that file. It may have been moved or deleted.")
+                    return@launch
+                }
                 // Deliberately NOT merged into the scanned library -- unlike it, these files are
                 // not something the user chose to add, just something they opened once, and mixing
                 // them in polluted the Tracks/Albums/Artists tabs. The lookup below is the
                 // fallback the player events need to resolve them by id once playing.
                 library.externalTrackById[track.id] = track
-                userData.recordRecentlyOpenedFile(uri, track.title, track.artworkUri, track.sizeBytes)
                 // Wait for the MediaController to finish connecting so a cold-start "open with"
                 // launch doesn't silently drop playback if metadata resolution wins the race.
-                player.await()
+                if (player.await() == null) {
+                    showToast("Couldn't reach the player. Try again in a moment.")
+                    return@launch
+                }
+                userData.recordRecentlyOpenedFile(uri, track.title, track.artworkUri, track.sizeBytes)
                 playbackQueue.playTrack(track, listOf(track))
                 navigation.setNowPlayingExpanded(true)
             }
-        }
     }
 
     /** On-demand fetch backing Track Details' Genre/Recording Date/Path. */
-    suspend fun fetchExtendedMetadata(track: AudioTrack): ExtendedTrackMetadata = repository.resolver.fetchExtendedMetadata(track)
+    suspend fun fetchExtendedMetadata(track: AudioTrack): ExtendedTrackMetadata =
+        repository.resolver.fetchExtendedMetadata(track)
 
     /**
      * Deletes [track]'s file, asking for write access first if it's needed. If [track] was the one
@@ -185,24 +256,36 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             var result = repository.editor.deleteTrack(track)
             if (result is TrackDeleteResult.NeedsPermission) {
                 val granted = metadata.awaitIntentSender(result.intentSender)
-                result = if (granted) repository.editor.deleteTrack(track) else TrackDeleteResult.Failure("Permission denied")
+                result =
+                    if (granted) {
+                        repository.editor.deleteTrack(
+                            track,
+                        )
+                    } else {
+                        TrackDeleteResult.Failure("Permission denied")
+                    }
             }
             when (result) {
                 is TrackDeleteResult.Success -> {
-                    if (playbackState.currentTrackFlow.value?.id == track.id) {
-                        transport.skipToNext()
-                        navigation.setNowPlayingExpanded(false)
-                    }
+                    // Taking the playing item out of the queue moves the player on to the next one (or
+                    // stops it if none is left); every other copy leaves the queue too.
+                    val wasPlaying = playbackState.currentTrackFlow.value?.id == track.id
+                    playbackQueue.removeTrack(track.id)
+                    if (wasPlaying) navigation.setNowPlayingExpanded(false)
                     loadTracks(force = true)
                 }
 
                 is TrackDeleteResult.Failure -> {
-                    Toast.makeText(getApplication(), result.message, Toast.LENGTH_SHORT).show()
+                    showToast(result.message)
                 }
 
-                is TrackDeleteResult.NeedsPermission -> Unit // unreachable: retried above
+                is TrackDeleteResult.NeedsPermission -> {} // unreachable: retried above
             }
         }
+    }
+
+    private fun showToast(message: String) {
+        Toast.makeText(getApplication(), message, Toast.LENGTH_SHORT).show()
     }
 
     override fun onCleared() {

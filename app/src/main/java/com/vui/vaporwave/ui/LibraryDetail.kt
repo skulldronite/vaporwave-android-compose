@@ -1,13 +1,16 @@
 package com.vui.vaporwave.ui
 
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import com.vui.vaporwave.model.AudioTrack
 
 /** The three at-a-glance categories shown above the playlist list. */
-enum class SpotlightCategory(val label: String) {
+enum class SpotlightCategory(
+    val label: String,
+) {
     RECENTLY_ADDED("Recently Added"),
     MOST_PLAYED("Most Played"),
-    RECENTLY_PLAYED("Recently Played")
+    RECENTLY_PLAYED("Recently Played"),
 }
 
 /**
@@ -17,11 +20,27 @@ enum class SpotlightCategory(val label: String) {
  * card does, rather than being confined to the library tab's own content area.
  */
 sealed class LibraryDetail {
-    data class Album(val name: String) : LibraryDetail()
-    data class Artist(val name: String) : LibraryDetail()
-    data class Genre(val name: String) : LibraryDetail()
-    data class PlaylistDetail(val playlistId: Long) : LibraryDetail()
-    data class Spotlight(val category: SpotlightCategory) : LibraryDetail()
+    /** [key] is [AudioTrack.albumKey]; it defaults to the name for callers that only know that. */
+    data class Album(
+        val name: String,
+        val key: String = name,
+    ) : LibraryDetail()
+
+    data class Artist(
+        val name: String,
+    ) : LibraryDetail()
+
+    data class Genre(
+        val name: String,
+    ) : LibraryDetail()
+
+    data class PlaylistDetail(
+        val playlistId: Long,
+    ) : LibraryDetail()
+
+    data class Spotlight(
+        val category: SpotlightCategory,
+    ) : LibraryDetail()
 }
 
 /**
@@ -30,11 +49,15 @@ sealed class LibraryDetail {
  * track in it at once.
  */
 sealed class MetadataEditTarget {
-    data class Track(val track: AudioTrack) : MetadataEditTarget()
+    data class Track(
+        val track: AudioTrack,
+    ) : MetadataEditTarget()
+
+    @Immutable
     data class Album(
         val name: String,
         val artist: String,
         val artworkUri: Uri?,
-        val tracks: List<AudioTrack>
+        val tracks: List<AudioTrack>,
     ) : MetadataEditTarget()
 }

@@ -3,29 +3,38 @@ package com.vui.vaporwave.model
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 
-// Both carry an android.net.Uri, which the Compose compiler can't infer stability for -- without
+/** What the Albums, Genres and Artists lists need from each of their rows. */
+interface LibrarySummary {
+    val name: String
+    val trackCount: Int
+    val artworkUri: Uri?
+}
+
+// All three carry an android.net.Uri, which the Compose compiler can't infer stability for -- without
 // the annotation these are treated as unstable and cost skippability in the album/artist lists.
 @Immutable
 data class AlbumSummary(
-    val name: String,
+    override val name: String,
     val artist: String,
-    val artworkUri: Uri?,
-    val trackCount: Int,
-    val latestDateAddedMs: Long = 0L
-)
+    override val artworkUri: Uri?,
+    override val trackCount: Int,
+    val latestDateAddedMs: Long = 0L,
+    /** [AudioTrack.albumKey] of the album's tracks: what tells it apart from a same-titled album. */
+    val key: String = name,
+) : LibrarySummary
 
 @Immutable
 data class GenreSummary(
-    val name: String,
-    val trackCount: Int,
-    val artworkUri: Uri?,
-    val latestDateAddedMs: Long = 0L
-)
+    override val name: String,
+    override val trackCount: Int,
+    override val artworkUri: Uri?,
+    val latestDateAddedMs: Long = 0L,
+) : LibrarySummary
 
 @Immutable
 data class ArtistSummary(
-    val name: String,
-    val trackCount: Int,
-    val artworkUri: Uri?,
-    val latestDateAddedMs: Long = 0L
-)
+    override val name: String,
+    override val trackCount: Int,
+    override val artworkUri: Uri?,
+    val latestDateAddedMs: Long = 0L,
+) : LibrarySummary

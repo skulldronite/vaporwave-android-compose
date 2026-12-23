@@ -2,6 +2,7 @@ package com.vui.vaporwave.ui
 
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
 
 /**
@@ -9,4 +10,5 @@ import androidx.compose.ui.platform.LocalConfiguration
  * so rotating recomposes readers of this instead of recreating the activity.
  */
 @Composable
+@ReadOnlyComposable
 fun rememberIsLandscape(): Boolean = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE

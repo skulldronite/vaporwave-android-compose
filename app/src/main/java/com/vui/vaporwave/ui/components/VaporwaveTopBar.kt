@@ -26,27 +26,35 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vui.vaporwave.ui.AppDestination
 import com.vui.vaporwave.ui.LibraryTab
 import com.vui.vaporwave.ui.rememberIsLandscape
 import kotlin.math.roundToInt
+
+// The title grows with the one-handed pull in this many steps rather than continuously. A bigger
+// fontSize has to re-shape the glyphs, and the pull updates on every touch-move frame (up to
+// 120Hz); stepping it means an unchanged size is skipped entirely, and 38 steps over the whole
+// range (under 1sp each) still reads as smooth growth.
+private const val TITLE_FONT_SIZE_STEPS = 38
 
 /**
  * A from-scratch top bar rather than Material3's [androidx.compose.material3.TopAppBar]: that
@@ -61,198 +69,160 @@ fun VaporwaveTopBar(
     currentLibraryTab: LibraryTab,
     destination: AppDestination,
     onSearchClick: () -> Unit,
-    onDestinationSelected: (AppDestination) -> Unit,
+    onDestinationSelect: (AppDestination) -> Unit,
     onOpenEqualizer: () -> Unit,
     modifier: Modifier = Modifier,
-    pullProgress: Float = 0f
+    pullProgress: () -> Float = { 0f },
 ) {
-    var isMenuExpanded by remember { mutableStateOf(false) }
-    // Landscape trims the bar's padding (no pull spacing -- one-handed pull is disabled there) to
-    // leave room for the list below.
     val isLandscape = rememberIsLandscape()
 
-    // Positive rotationZ in graphicsLayer turns clockwise, so this turns the cog 45 degrees
-    // right on open and back left (anticlockwise) on close -- driven directly by isMenuExpanded
-    // rather than an ever-incrementing target, so open and close are always exactly reverse
-    // animations of each other instead of both just spinning the same direction.
-    val settingsRotation by animateFloatAsState(
-        targetValue = if (isMenuExpanded) 45f else 0f,
-        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
-        label = "settingsIconRotation"
-    )
-
-    // Gap above the title (status bar to title). Independent of titleToDotsGap below --
-    // they were briefly a single shared value so the two matched exactly, but tuning one by
-    // itself (shift the title down, then pull the dots in closer) kept fighting the other
-    // through that shared term, so they're now two separate, freely adjustable numbers.
-    val titleTopGap = if (isLandscape) 0.dp else 3.dp + 4.dp * pullProgress
-
-    // Gap between the title and the dots row below it.
-    val titleToDotsGap = 2.dp + 4.dp * pullProgress
-
-    // A fixed extra push for the title+dots block specifically -- NOT applied to the outer
-    // Row's padding, which would also drag the search/settings icons down with it (they used
-    // to move every time this got tuned, since they share that Row's CenterVertically
-    // alignment). Applied instead as a Spacer inside the title's own Column, with the icons
-    // separately pinned to Alignment.Top so they're structurally independent of whatever height
-    // that Column ends up with. The outer Row's bottom padding is reduced by the same amount so
-    // the bar's total height doesn't grow -- the title+dots block just sits lower within it.
+    // A fixed push down for the title and dots block only. It is a Spacer inside the title's own
+    // Column (with the icons pinned to the top) rather than outer padding, which would drag the
+    // icons down with it; the bar's bottom padding shrinks by the same amount so its height holds.
     val titleExtraDownShift = if (isLandscape) 0.dp else 8.dp
-
     val iconAlignment = if (isLandscape) Alignment.CenterVertically else Alignment.Top
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainer
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                // Landscape puts a punch-hole/notch on the left or right edge, and edge-to-edge
-                // draws under it -- keeps the title (and icons) clear of that side.
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                .padding(
-                    start = 12.dp,
-                    end = 2.dp,
-                    top = titleTopGap,
-                    bottom = if (isLandscape) 0.dp else 16.dp + 6.dp * pullProgress - titleExtraDownShift
-                ),
-            verticalAlignment = Alignment.CenterVertically
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    // Landscape puts a punch-hole/notch on a side edge and edge-to-edge draws under it.
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    .padding(start = 12.dp, end = 2.dp)
+                    .pullVerticalPadding(
+                        pull = pullProgress,
+                        top = { pull -> if (isLandscape) 0.dp else 3.dp + 4.dp * pull },
+                        bottom = { pull -> if (isLandscape) 0.dp else 16.dp + 6.dp * pull - titleExtraDownShift },
+                    ),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // No longer swaps in a search field: search is its own page now. That also retires a
-            // recurring bug, since an AnimatedContent resizing around the pull-scaled title kept
-            // clipping it -- graphicsLayer scales at draw time without growing the layout, so any
-            // animating, clipping container sized itself to the small unscaled title.
-            Box(modifier = Modifier.weight(1f)) {
-                Column {
-                    Spacer(modifier = Modifier.height(titleExtraDownShift))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // The pull-driven enlargement is done by growing fontSize itself, not by
-                        // a graphicsLayer scale. graphicsLayer scales at draw time without
-                        // changing layout size, so the surrounding layout never knew the title
-                        // had grown -- the enlarged text either got clipped by the top bar's own
-                        // Surface (when the scale pivot pointed up, into a few fixed px of
-                        // padding) or drawn straight over the dots below (pivot pointing down,
-                        // since there was never any real space reserved for the growth either
-                        // way). Animating the real fontSize means the Row/Column actually
-                        // measures the bigger text and the dots get pushed down to match, same
-                        // as any other size change in a normal layout.
-                        // Growth is quantized into a fixed number of steps rather than tracking
-                        // pullProgress continuously. fontSize has to genuinely grow (not just a
-                        // graphicsLayer scale -- see above) so the layout actually reserves space
-                        // and pushes the dots down, but changing a Text's fontSize forces Skia to
-                        // re-shape and re-measure the glyph run from scratch, and pullProgress
-                        // updates on every touch-move frame (up to 120Hz) during the drag.
-                        // Text is a skippable composable: if the fontSize value it receives is
-                        // identical to last frame's, Compose skips re-measuring it entirely. 38
-                        // steps across the full pull range (under 1sp per step) reads as smooth
-                        // continuous growth while still cutting reshape work from once-per-frame
-                        // (up to 120 times) down to at most 38 over the whole drag. 12 and 28 were
-                        // tried first and the stepping was visible -- this is the next notch up.
-                        val titleFontSizeSteps = 38
-                        val quantizedPullProgress =
-                            (pullProgress * titleFontSizeSteps).roundToInt() / titleFontSizeSteps.toFloat()
-                        val titleFontSize = 25.sp * (1f + quantizedPullProgress * 0.9f)
-                        // Plain instant swap, no animation: this bar "grows naturally with its
-                        // content" (no fixed height), so any per-frame animation here forces
-                        // Scaffold to remeasure the top bar every one of those frames, which
-                        // gates layout of everything below it -- that measure cost was landing on
-                        // the same frames the pager needs for its own swipe-settle animation on
-                        // every tab change, reading as the swipe stalling until the title
-                        // finished. A plain Text has no animation frames to compete with it.
-                        Text(
-                            text = title,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = titleFontSize,
-                            letterSpacing = 1.sp,
-                            maxLines = 1
-                        )
-                        if (showSwipeHint) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            SwipeHintIcon()
-                        }
-                    }
-                    if (destination == AppDestination.LIBRARY) {
-                        // titleToDotsGap directly -- the dots row no longer carries its own top
-                        // padding (moved to bottom only), so this Spacer is the whole gap rather
-                        // than needing to subtract a hidden extra amount from it.
-                        Spacer(modifier = Modifier.height(titleToDotsGap))
-                        LibrarySectionDots(
-                            currentTab = currentLibraryTab,
-                            pullProgress = pullProgress,
-                            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
-                        )
-                    }
-                }
-            }
+            TopBarTitle(
+                title,
+                showSwipeHint,
+                destination,
+                currentLibraryTab,
+                pullProgress,
+                titleExtraDownShift,
+                modifier = Modifier.weight(1f),
+            )
 
             if (destination == AppDestination.LIBRARY) {
                 IconButton(onClick = onSearchClick, modifier = Modifier.align(iconAlignment)) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search"
-                    )
+                    Icon(imageVector = Icons.Default.Search, contentDescription = "Search")
                 }
             }
 
-            Box(modifier = Modifier.align(iconAlignment)) {
-                IconButton(
-                    onClick = { isMenuExpanded = true }
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Menu",
-                        modifier = Modifier.graphicsLayer { rotationZ = settingsRotation }
-                    )
-                }
+            TopBarMenu(onDestinationSelect, onOpenEqualizer, modifier = Modifier.align(iconAlignment))
+        }
+    }
+}
 
-                DropdownMenu(
-                    expanded = isMenuExpanded,
-                    onDismissRequest = { isMenuExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Library") },
-                        leadingIcon = { Icon(Icons.Default.LibraryMusic, contentDescription = null) },
-                        onClick = {
-                            isMenuExpanded = false
-                            onDestinationSelected(AppDestination.LIBRARY)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Equalizer") },
-                        leadingIcon = { Icon(Icons.Default.Equalizer, contentDescription = null) },
-                        onClick = {
-                            isMenuExpanded = false
-                            onOpenEqualizer()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Files") },
-                        leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null) },
-                        onClick = {
-                            isMenuExpanded = false
-                            onDestinationSelected(AppDestination.FILES)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("FX Studio") },
-                        leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
-                        onClick = {
-                            isMenuExpanded = false
-                            onDestinationSelected(AppDestination.EFFECTS)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Settings") },
-                        leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                        onClick = {
-                            isMenuExpanded = false
-                            onDestinationSelected(AppDestination.SETTINGS)
-                        }
-                    )
+/**
+ * The title. The pull enlarges it by growing its real fontSize, not a graphicsLayer scale: a scale
+ * never changes layout size, so the text was either clipped by the bar or drawn over the dots below
+ * it. A real size pushes the dots down to match. No animation either -- any per-frame animation here
+ * makes Scaffold remeasure the bar (and so everything beneath it) on the same frames a tab swipe
+ * needs to settle. Only this composable reads the (stepped) pull, so the rest of the bar does not
+ * recompose while the pull moves.
+ */
+@Composable
+private fun PullScaledTitle(
+    title: String,
+    pullProgress: () -> Float,
+) {
+    val currentPull by rememberUpdatedState(pullProgress)
+    val steppedPull by remember {
+        derivedStateOf { (currentPull() * TITLE_FONT_SIZE_STEPS).roundToInt() / TITLE_FONT_SIZE_STEPS.toFloat() }
+    }
+    Text(
+        text = title,
+        fontWeight = FontWeight.Bold,
+        fontSize = 25.sp * (1f + steppedPull * 0.9f),
+        letterSpacing = 1.sp,
+        maxLines = 1,
+    )
+}
+
+@Composable
+private fun TopBarTitle(
+    title: String,
+    showSwipeHint: Boolean,
+    destination: AppDestination,
+    currentLibraryTab: LibraryTab,
+    pullProgress: () -> Float,
+    titleExtraDownShift: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        Column {
+            Spacer(modifier = Modifier.height(titleExtraDownShift))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PullScaledTitle(title, pullProgress)
+                if (showSwipeHint) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    SwipeHintIcon()
                 }
             }
+            if (destination == AppDestination.LIBRARY) {
+                Spacer(modifier = Modifier.pullHeight(pullProgress) { pull -> 2.dp + 4.dp * pull })
+                LibrarySectionDots(
+                    currentTab = currentLibraryTab,
+                    pullProgress = pullProgress,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopBarMenu(
+    onDestinationSelect: (AppDestination) -> Unit,
+    onOpenEqualizer: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var isMenuExpanded by remember { mutableStateOf(false) }
+    // Positive rotationZ turns clockwise: the cog turns 45 degrees right on open and back left on
+    // close, so opening and closing are exact reverses of each other.
+    val settingsRotation by animateFloatAsState(
+        targetValue = if (isMenuExpanded) 45f else 0f,
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "settingsIconRotation",
+    )
+
+    Box(modifier = modifier) {
+        IconButton(onClick = { isMenuExpanded = true }) {
+            Icon(
+                imageVector = Icons.Default.Settings,
+                contentDescription = "Menu",
+                modifier = Modifier.graphicsLayer { rotationZ = settingsRotation },
+            )
+        }
+
+        DropdownMenu(expanded = isMenuExpanded, onDismissRequest = { isMenuExpanded = false }) {
+            val close = { isMenuExpanded = false }
+            AppMenuItem(
+                "Library",
+                Icons.Default.LibraryMusic,
+                close,
+            ) { onDestinationSelect(AppDestination.LIBRARY) }
+            AppMenuItem("Equalizer", Icons.Default.Equalizer, close, onOpenEqualizer)
+            AppMenuItem("Files", Icons.Default.Folder, close) { onDestinationSelect(AppDestination.FILES) }
+            AppMenuItem(
+                "FX Studio",
+                Icons.Default.AutoAwesome,
+                close,
+            ) { onDestinationSelect(AppDestination.EFFECTS) }
+            AppMenuItem(
+                "Settings",
+                Icons.Default.Tune,
+                close,
+            ) { onDestinationSelect(AppDestination.SETTINGS) }
         }
     }
 }

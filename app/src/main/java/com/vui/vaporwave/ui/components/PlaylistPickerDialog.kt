@@ -19,10 +19,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,9 +30,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.vui.vaporwave.model.Playlist
+import com.vui.vaporwave.ui.songCountLabel
+import com.vui.vaporwave.ui.state.named
+import kotlinx.collections.immutable.ImmutableList
 
 /**
  * Playlist chooser for adding a track. If no playlists exist yet, it opens straight into the
@@ -40,16 +45,19 @@ import com.vui.vaporwave.model.Playlist
  */
 @Composable
 fun PlaylistPickerDialog(
-    playlists: List<Playlist>,
+    playlists: ImmutableList<Playlist>,
     onSelectPlaylist: (Long) -> Unit,
     onCreatePlaylist: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     var isCreating by remember { mutableStateOf(playlists.isEmpty()) }
-    var newPlaylistName by remember { mutableStateOf("") }
-    val trimmedNewName = newPlaylistName.trim()
-    val isDuplicateName = trimmedNewName.isNotEmpty() &&
-        playlists.any { it.name.equals(trimmedNewName, ignoreCase = true) }
+    var newName by remember { mutableStateOf(TextFieldValue("")) }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(isCreating) { if (isCreating) focusRequester.requestFocus() }
+
+    val trimmedNewName = newName.text.trim()
+    val isDuplicateName = trimmedNewName.isNotEmpty() && playlists.named(trimmedNewName) != null
+    val canCreate = trimmedNewName.isNotEmpty() && !isDuplicateName
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -58,87 +66,23 @@ fun PlaylistPickerDialog(
         },
         text = {
             if (isCreating) {
-                Column {
-                    OutlinedTextField(
-                        value = newPlaylistName,
-                        onValueChange = { newPlaylistName = it },
-                        placeholder = { Text("Playlist name") },
-                        singleLine = true,
-                        isError = isDuplicateName,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (isDuplicateName) {
-                        Text(
-                            text = "A playlist named \"$trimmedNewName\" already exists",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = 4.dp, start = 4.dp)
-                        )
-                    }
-                }
+                PlaylistNameField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    isTaken = isDuplicateName,
+                    takenName = trimmedNewName,
+                    onDone = { if (canCreate) onCreatePlaylist(trimmedNewName) },
+                    focusRequester = focusRequester,
+                )
             } else {
-                Column {
-                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                        items(playlists, key = { it.id }) { playlist ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { onSelectPlaylist(playlist.id) }
-                                    .padding(vertical = 12.dp, horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.size(12.dp))
-                                Column {
-                                    Text(playlist.name, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        text = "${playlist.trackIds.size} songs",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer)
-                            .clickable { isCreating = true }
-                            .padding(vertical = 12.dp, horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text(
-                            text = "New Playlist",
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                PlaylistChoices(playlists, onSelectPlaylist, onCreate = { isCreating = true })
             }
         },
         confirmButton = {
             if (isCreating) {
                 TextButton(
-                    onClick = { onCreatePlaylist(newPlaylistName) },
-                    enabled = newPlaylistName.isNotBlank() && !isDuplicateName
+                    onClick = { onCreatePlaylist(trimmedNewName) },
+                    enabled = canCreate,
                 ) {
                     Text("Create & Add")
                 }
@@ -148,6 +92,79 @@ fun PlaylistPickerDialog(
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
-        }
+        },
     )
+}
+
+@Composable
+private fun PlaylistChoices(
+    playlists: ImmutableList<Playlist>,
+    onSelectPlaylist: (Long) -> Unit,
+    onCreate: () -> Unit,
+) {
+    Column {
+        LazyColumn(modifier = Modifier.fillMaxWidth()) {
+            items(playlists, key = { it.id }) { playlist ->
+                PlaylistChoiceRow(playlist, onSelectPlaylist)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .clickable(onClick = onCreate)
+                    .padding(vertical = 12.dp, horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.size(8.dp))
+            Text(
+                text = "New Playlist",
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlaylistChoiceRow(
+    playlist: Playlist,
+    onSelectPlaylist: (Long) -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { onSelectPlaylist(playlist.id) }
+                .padding(vertical = 12.dp, horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(modifier = Modifier.size(12.dp))
+        Column {
+            Text(playlist.name, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = songCountLabel(playlist.trackIds.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }

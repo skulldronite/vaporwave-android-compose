@@ -1,14 +1,20 @@
 package com.vui.vaporwave.ui.state
 
 import android.app.Application
+import android.content.IntentSender
 import android.os.Build
 import android.provider.MediaStore
 import androidx.activity.result.IntentSenderRequest
+import com.vui.vaporwave.ArtworkCache
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.data.tagging.MetadataFields
 import com.vui.vaporwave.data.tagging.TagSaveResult
+import com.vui.vaporwave.data.tagging.forAlbumTrack
+import com.vui.vaporwave.mediaAccess
+import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.ui.MetadataEditTarget
 import com.vui.vaporwave.ui.MetadataSaveState
+import com.vui.vaporwave.ui.metadataSaveOutcome
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +29,7 @@ class MetadataEditing(
     private val application: Application,
     private val scope: CoroutineScope,
     private val repository: MusicRepository,
-    private val onLibraryChanged: () -> Unit
+    private val onLibraryChanged: () -> Unit,
 ) {
     private val _metadataEditTarget = MutableStateFlow<MetadataEditTarget?>(null)
 
@@ -44,6 +50,8 @@ class MetadataEditing(
     private var writeRequestContinuation: CancellableContinuation<Boolean>? = null
 
     fun openMetadataEditor(target: MetadataEditTarget) {
+        // A result left over from the previous edit must not close or colour the new editor.
+        _metadataSaveState.value = MetadataSaveState.Idle
         _metadataEditTarget.value = target
     }
 
@@ -60,63 +68,81 @@ class MetadataEditing(
      * IntentSender launch has to happen from the UI (only an Activity can do that), so this
      * suspends on [pendingWriteRequest] being resolved via [onWriteRequestResult].
      */
-    fun saveMetadata(target: MetadataEditTarget, fields: MetadataFields) {
+    fun saveMetadata(
+        target: MetadataEditTarget,
+        fields: MetadataFields,
+        baseline: MetadataFields,
+    ) {
+        // A second save while one is running would fight it over the permission dialog.
+        if (_metadataSaveState.value is MetadataSaveState.Saving) return
         scope.launch {
-            _metadataSaveState.value = MetadataSaveState.Saving
-            val tracks = when (target) {
-                is MetadataEditTarget.Track -> listOf(target.track)
-                is MetadataEditTarget.Album -> target.tracks
-            }
-            val uris = tracks.mapNotNull { it.contentUri }
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && uris.isNotEmpty()) {
-                val pending = MediaStore.createWriteRequest(application.contentResolver, uris)
-                val granted = awaitIntentSender(pending.intentSender)
-                if (!granted) {
-                    _metadataSaveState.value = MetadataSaveState.Error("Permission denied")
-                    return@launch
+            val tracks =
+                when (target) {
+                    is MetadataEditTarget.Track -> listOf(target.track)
+                    is MetadataEditTarget.Album -> target.tracks
                 }
-            }
+            _metadataSaveState.value = MetadataSaveState.Saving(done = 0, total = tracks.size)
+            if (!requestWriteAccess(tracks)) return@launch
 
             var successCount = 0
-            var lastError: String? = null
-            for (track in tracks) {
-                // An album batch edit only ever changes the fields shared across the whole album --
-                // title and track/disc number are always that one track's own. Without this,
-                // saving with those fields left blank in the editor (they're hidden there for
-                // exactly this reason) would blank those tags on every track in the album instead
-                // of leaving them alone.
-                val perTrackFields = when (target) {
-                    is MetadataEditTarget.Track -> fields
+            val errors = mutableListOf<String>()
+            for ((index, track) in tracks.withIndex()) {
+                // An album edit only applies what the user changed: every other field (and the
+                // title and track/disc numbers, which the form doesn't offer) stays that track's own.
+                val perTrackFields =
+                    when (target) {
+                        is MetadataEditTarget.Track -> {
+                            fields.forTrackEdit(baseline)
+                        }
 
-                    is MetadataEditTarget.Album -> fields.copy(
-                        title = track.title,
-                        trackNumber = track.trackNumber,
-                        discNumber = track.discNumber
-                    )
-                }
-                var result = repository.editor.saveTrackMetadata(track, perTrackFields)
-                if (result is TagSaveResult.NeedsPermission) {
-                    val granted = awaitIntentSender(result.intentSender)
-                    result = if (granted) {
-                        repository.editor.saveTrackMetadata(track, perTrackFields)
-                    } else {
-                        TagSaveResult.Failure("${track.title}: permission denied")
+                        is MetadataEditTarget.Album -> {
+                            fields.forAlbumTrack(baseline, track, repository.resolver.fetchExtendedMetadata(track))
+                        }
                     }
-                }
+                val result = saveWithConsent(track, perTrackFields)
                 when (result) {
                     is TagSaveResult.Success -> successCount++
-                    is TagSaveResult.Failure -> lastError = result.message
-                    is TagSaveResult.NeedsPermission -> lastError = "${track.title}: permission denied"
+                    is TagSaveResult.Failure -> errors += result.message
+                    is TagSaveResult.NeedsPermission -> errors += "${track.title}: permission denied"
                 }
+                _metadataSaveState.value = MetadataSaveState.Saving(done = index + 1, total = tracks.size)
             }
 
-            if (successCount > 0) onLibraryChanged()
-            _metadataSaveState.value = when {
-                lastError == null -> MetadataSaveState.Done(successCount, tracks.size)
-                successCount > 0 -> MetadataSaveState.Error("Saved $successCount of ${tracks.size} -- $lastError")
-                else -> MetadataSaveState.Error(lastError)
+            if (successCount > 0) {
+                // New cover art keeps the same art URI, so every cached copy of the old one is retired.
+                if (fields.artworkJpeg != null) ArtworkCache.bump()
+                onLibraryChanged()
             }
+            _metadataSaveState.value = metadataSaveOutcome(successCount, tracks.size, errors)
+        }
+    }
+
+    private suspend fun requestWriteAccess(tracks: List<AudioTrack>): Boolean {
+        // Only MediaStore files support an upfront write request.
+        val uris = tracks.mapNotNull { it.contentUri }.filter { it.authority == MediaStore.AUTHORITY }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || uris.isEmpty()) return true
+        val request =
+            mediaAccess("Request metadata write consent") {
+                MediaStore.createWriteRequest(application.contentResolver, uris)
+            }.getOrNull()
+        val granted = request != null && awaitIntentSender(request.intentSender)
+        if (!granted) {
+            val reason = if (request == null) "Couldn't ask for permission to edit these files" else "Permission denied"
+            _metadataSaveState.value = MetadataSaveState.Error(reason)
+        }
+        return granted
+    }
+
+    private suspend fun saveWithConsent(
+        track: AudioTrack,
+        fields: MetadataFields,
+    ): TagSaveResult {
+        val result = repository.editor.saveTrackMetadata(track, fields)
+        if (result !is TagSaveResult.NeedsPermission) return result
+        return if (awaitIntentSender(result.intentSender)) {
+            repository.editor.saveTrackMetadata(track, fields)
+        } else {
+            TagSaveResult.Failure("${track.title}: permission denied")
         }
     }
 
@@ -127,8 +153,21 @@ class MetadataEditing(
         writeRequestContinuation = null
     }
 
-    suspend fun awaitIntentSender(intentSender: android.content.IntentSender): Boolean = suspendCancellableCoroutine { continuation ->
-        writeRequestContinuation = continuation
-        _pendingWriteRequest.value = IntentSenderRequest.Builder(intentSender).build()
+    /**
+     * Shows the system consent dialog for [intentSender] and waits for the answer. Only one dialog can
+     * be open at a time: while another is, this answers "denied" at once instead of replacing it.
+     */
+    suspend fun awaitIntentSender(intentSender: IntentSender): Boolean {
+        if (writeRequestContinuation != null) return false
+        return suspendCancellableCoroutine { continuation ->
+            writeRequestContinuation = continuation
+            continuation.invokeOnCancellation {
+                if (writeRequestContinuation === continuation) {
+                    writeRequestContinuation = null
+                    _pendingWriteRequest.value = null
+                }
+            }
+            _pendingWriteRequest.value = IntentSenderRequest.Builder(intentSender).build()
+        }
     }
 }

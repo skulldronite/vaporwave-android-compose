@@ -6,15 +6,35 @@ import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.PlayStat
 import com.vui.vaporwave.model.Playlist
 import com.vui.vaporwave.model.RecentAudioEntry
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
-/** The user's own data: favourites, playlists, play stats and recently opened files. */
-class UserData(private val scope: CoroutineScope, private val repository: MusicRepository) {
+private const val MAX_RECENT_FILES = 20
+
+/**
+ * The user's own data: favourites, playlists, play stats and recently opened files.
+ *
+ * Saves run one after another in the order requested ([SerialWriter]). Changes made before
+ * [loadPersisted] finishes wait for it, so an early change is applied on top of what was stored
+ * instead of replacing it.
+ *
+ * [onRecentFilesDropped] hears about opened files that left the recent list (removed, or pushed off
+ * the end), so the access granted to them can be given back.
+ */
+class UserData(
+    private val scope: CoroutineScope,
+    private val repository: MusicRepository,
+    private val onRecentFilesDropped: (List<Uri>) -> Unit = {},
+) {
+    private val writer = SerialWriter(scope)
+    private val loaded = CompletableDeferred<Unit>()
+
     private val _favouriteTrackIds = MutableStateFlow<Set<Long>>(emptySet())
 
     val favouriteTrackIds: StateFlow<Set<Long>> = _favouriteTrackIds.asStateFlow()
@@ -23,9 +43,8 @@ class UserData(private val scope: CoroutineScope, private val repository: MusicR
 
     val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
 
-    // Files opened via the Files page's SAF picker (or an incoming "Open with" intent) --
-    // separate from playStats/recentlyPlayedTracks above, which only cover the scanned
-    // MediaStore library. Newest first, capped in recordRecentlyOpenedFile.
+    // Files opened through the Files page's picker or an "Open with" intent: separate from the play
+    // stats, which only cover the scanned library. Newest first, capped at MAX_RECENT_FILES.
     private val _recentlyOpenedFiles = MutableStateFlow<List<RecentAudioEntry>>(emptyList())
 
     val recentlyOpenedFiles: StateFlow<List<RecentAudioEntry>> = _recentlyOpenedFiles.asStateFlow()
@@ -39,106 +58,115 @@ class UserData(private val scope: CoroutineScope, private val repository: MusicR
 
     val artworkPickerPlaylistId: StateFlow<Long?> = _artworkPickerPlaylistId.asStateFlow()
 
-    // Not exposed publicly: the UI only ever consumes the mostPlayed/recentlyPlayed views below.
     private val _playStats = MutableStateFlow<Map<Long, PlayStat>>(emptyMap())
+
     val playStats: StateFlow<Map<Long, PlayStat>> = _playStats.asStateFlow()
 
-    fun recordPlay(trackId: Long) {
-        val existing = playStats.value[trackId]
-        val updated = playStats.value + (
-            trackId to PlayStat(
-                trackId = trackId,
-                playCount = (existing?.playCount ?: 0) + 1,
-                lastPlayedAt = System.currentTimeMillis()
-            )
-            )
-        _playStats.value = updated
-        scope.launch { repository.library.savePlayStats(updated) }
+    internal val playlistActions =
+        PlaylistActions(
+            _playlists,
+            _playlistPickerTarget,
+            _artworkPickerPlaylistId,
+            writer,
+            repository.library,
+            ::afterLoad,
+        )
+
+    /** Runs [action] now if the stored data is loaded, otherwise as soon as it is. */
+    private fun afterLoad(action: () -> Unit) {
+        if (loaded.isCompleted) {
+            action()
+        } else {
+            scope.launch {
+                loaded.await()
+                action()
+            }
+        }
     }
 
+    fun recordPlay(trackId: Long) =
+        afterLoad {
+            val updated =
+                _playStats.updateAndGet { stats ->
+                    val existing = stats[trackId]
+                    stats + (
+                        trackId to
+                            PlayStat(
+                                trackId = trackId,
+                                playCount = (existing?.playCount ?: 0) + 1,
+                                lastPlayedAt = System.currentTimeMillis(),
+                            )
+                    )
+                }
+            writer.write { repository.library.savePlayStats(updated) }
+        }
+
     /**
-     * Records (or re-bumps) a "Recently Opened Audio" entry for the Files page. Separate from
-     * playStats: this fires whenever a file is *opened* via SAF/"Open with" (regardless of
-     * whether MediaStore ever indexes it), not on every play of an already-library track.
+     * Records (or re-bumps) a "Recently Opened Audio" entry for the Files page. Separate from the
+     * play stats: this fires whenever a file is *opened* via the picker or "Open with" (whether or
+     * not MediaStore ever indexes it), not on every play of a library track.
      */
-    fun recordRecentlyOpenedFile(uri: Uri, title: String, artworkUri: Uri?, sizeBytes: Long) {
-        val deduped = _recentlyOpenedFiles.value.filter { it.uri != uri }
-        val newEntry = RecentAudioEntry(
-            uri = uri,
-            title = title,
-            openedAtMs = System.currentTimeMillis(),
-            artworkUri = artworkUri,
-            sizeBytes = sizeBytes
-        )
-        val updated = (listOf(newEntry) + deduped).take(20)
-        _recentlyOpenedFiles.value = updated
-        scope.launch { repository.library.saveRecentlyOpenedFiles(updated) }
+    private fun reportDropped(
+        before: List<RecentAudioEntry>,
+        after: List<RecentAudioEntry>,
+    ) {
+        val kept = after.mapTo(HashSet()) { it.uri }
+        val dropped = before.map { it.uri }.filter { it !in kept }
+        if (dropped.isNotEmpty()) onRecentFilesDropped(dropped)
+    }
+
+    fun recordRecentlyOpenedFile(
+        uri: Uri,
+        title: String,
+        artworkUri: Uri?,
+        sizeBytes: Long,
+    ) = afterLoad {
+        val newEntry =
+            RecentAudioEntry(
+                uri = uri,
+                title = title,
+                openedAtMs = System.currentTimeMillis(),
+                artworkUri = artworkUri,
+                sizeBytes = sizeBytes,
+            )
+        var before = emptyList<RecentAudioEntry>()
+        val updated =
+            _recentlyOpenedFiles.updateAndGet { entries ->
+                before = entries
+                (listOf(newEntry) + entries.filter { it.uri != uri }).take(MAX_RECENT_FILES)
+            }
+        writer.write { repository.library.saveRecentlyOpenedFiles(updated) }
+        reportDropped(before, updated)
     }
 
     /**
      * Forgets one "Recently Opened Audio" entry (Files page delete button). Only removes it from
      * this list -- the real file on disk/SD card/USB is never touched.
      */
-    fun removeRecentlyOpenedFile(uri: Uri) {
-        val updated = _recentlyOpenedFiles.value.filter { it.uri != uri }
-        _recentlyOpenedFiles.value = updated
-        scope.launch { repository.library.saveRecentlyOpenedFiles(updated) }
-    }
-
-    fun toggleFavourite(trackId: Long) {
-        val updated = _favouriteTrackIds.value.toMutableSet()
-        if (!updated.add(trackId)) {
-            updated.remove(trackId)
+    fun removeRecentlyOpenedFile(uri: Uri) =
+        afterLoad {
+            var before = emptyList<RecentAudioEntry>()
+            val updated =
+                _recentlyOpenedFiles.updateAndGet { entries ->
+                    before = entries
+                    entries.filter { it.uri != uri }
+                }
+            writer.write { repository.library.saveRecentlyOpenedFiles(updated) }
+            reportDropped(before, updated)
         }
-        _favouriteTrackIds.value = updated
-        scope.launch { repository.library.saveFavouriteIds(updated) }
-    }
+
+    fun toggleFavourite(trackId: Long) =
+        afterLoad {
+            val updated =
+                _favouriteTrackIds.updateAndGet { ids -> if (trackId in ids) ids - trackId else ids + trackId }
+            writer.write { repository.library.saveFavouriteIds(updated) }
+        }
 
     fun openPlaylistPicker(track: AudioTrack) {
         _playlistPickerTarget.value = track
     }
 
     fun dismissPlaylistPicker() {
-        _playlistPickerTarget.value = null
-    }
-
-    /**
-     * Creates a new playlist and adds the pending track to it -- unless a playlist with the same
-     * name (case-insensitive) already exists, in which case the track is added to that existing
-     * one instead. The picker dialog already disables its own "Create" button on a duplicate name,
-     * so this is really only a safety net for anything that calls straight through without going
-     * via that UI.
-     */
-    fun createPlaylistAndAddTrack(name: String) {
-        val track = _playlistPickerTarget.value ?: return
-        val trimmedName = name.trim().ifBlank { "New Playlist" }
-        val existing = _playlists.value.firstOrNull { it.name.equals(trimmedName, ignoreCase = true) }
-        if (existing != null) {
-            addTrackToPlaylist(existing.id)
-            return
-        }
-        val newPlaylist = Playlist(
-            id = System.currentTimeMillis(),
-            name = trimmedName,
-            trackIds = listOf(track.id)
-        )
-        val updated = _playlists.value + newPlaylist
-        _playlists.value = updated
-        scope.launch { repository.library.savePlaylists(updated) }
-        _playlistPickerTarget.value = null
-    }
-
-    fun addTrackToPlaylist(playlistId: Long) {
-        val track = _playlistPickerTarget.value ?: return
-        val updated = _playlists.value.map { playlist ->
-            if (playlist.id == playlistId && !playlist.trackIds.contains(track.id)) {
-                playlist.copy(trackIds = playlist.trackIds + track.id)
-            } else {
-                playlist
-            }
-        }
-        _playlists.value = updated
-        scope.launch { repository.library.savePlaylists(updated) }
         _playlistPickerTarget.value = null
     }
 
@@ -150,20 +178,16 @@ class UserData(private val scope: CoroutineScope, private val repository: MusicR
         _artworkPickerPlaylistId.value = null
     }
 
-    fun setPlaylistArtwork(playlistId: Long, trackId: Long) {
-        val updated = _playlists.value.map { playlist ->
-            if (playlist.id == playlistId) playlist.copy(artworkTrackId = trackId) else playlist
-        }
-        _playlists.value = updated
-        scope.launch { repository.library.savePlaylists(updated) }
-        _artworkPickerPlaylistId.value = null
-    }
-
     /** Seeds favourites, playlists, play stats and recent files from disk, off the main thread. */
     suspend fun loadPersisted() {
-        _favouriteTrackIds.value = repository.library.loadFavouriteIds()
-        _playlists.value = repository.library.loadPlaylists()
-        _playStats.value = repository.library.loadPlayStats()
-        _recentlyOpenedFiles.value = repository.library.loadRecentlyOpenedFiles()
+        try {
+            _favouriteTrackIds.value = repository.library.loadFavouriteIds()
+            _playlists.value = repository.library.loadPlaylists()
+            _playStats.value = repository.library.loadPlayStats()
+            _recentlyOpenedFiles.value = repository.library.loadRecentlyOpenedFiles()
+        } finally {
+            // Even if reading failed, release the changes that are waiting.
+            loaded.complete(Unit)
+        }
     }
 }

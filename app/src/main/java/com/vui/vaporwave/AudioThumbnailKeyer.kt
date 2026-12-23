@@ -15,17 +15,20 @@ import coil3.toAndroidUri
  * the list row, since it renders long before Now Playing is ever opened) won, and every later
  * request for that URI kept getting served that same bitmap regardless of what size it actually
  * asked for -- the root cause of the hero art looking blurry. Folding the requested size into the
- * key here keeps each size in its own cache slot, for both the memory and disk cache (Coil3
- * derives the disk cache key from this same key by default when none is set explicitly).
+ * key here keeps each size in its own cache slot in the memory cache; the fetcher builds the same
+ * key for the disk cache. The [ArtworkCache] version in it retires every entry when cover art is saved.
  */
 class AudioThumbnailKeyer : Keyer<Uri> {
-    override fun key(data: Uri, options: Options): String? {
+    override fun key(
+        data: Uri,
+        options: Options,
+    ): String? {
         val androidUri = data.toAndroidUri()
         if (androidUri.scheme != ContentResolver.SCHEME_CONTENT || androidUri.authority != MediaStore.AUTHORITY) {
             return null
         }
         val width = options.size.width.pxOrElse { -1 }
         val height = options.size.height.pxOrElse { -1 }
-        return "$data@${width}x$height"
+        return "$data@${width}x$height${ArtworkCache.keySuffix}"
     }
 }

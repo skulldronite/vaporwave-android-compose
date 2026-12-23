@@ -18,13 +18,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.vui.vaporwave.ui.LibraryTab
@@ -39,36 +39,43 @@ internal fun SwipeHintIcon(modifier: Modifier = Modifier) {
     val alpha by infiniteTransition.animateFloat(
         initialValue = 0.35f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "swipeHintAlpha"
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+        label = "swipeHintAlpha",
     )
 
     Icon(
         imageVector = Icons.Default.SwapHoriz,
         contentDescription = "Swipe left or right to browse",
         tint = MaterialTheme.colorScheme.primary,
-        modifier = modifier
-            .size(20.dp)
-            .graphicsLayer { this.alpha = alpha }
+        modifier =
+            modifier
+                .size(20.dp)
+                .graphicsLayer { this.alpha = alpha },
     )
 }
 
 /**
- * Dot page indicator for the five library sections, mirroring the current swipe position.
+ * Dot page indicator for the library sections, mirroring the current swipe position. Screen readers
+ * get one description of where the person is, not six unlabeled dots.
  */
 @Composable
-internal fun LibrarySectionDots(currentTab: LibraryTab, modifier: Modifier = Modifier, pullProgress: Float = 0f) {
-    val tabs = remember { LibraryTab.entries.toList() }
-    // Dots grow modestly with the pull -- noticeable, but nowhere near as large as the title.
-    val pullScale = 1f + pullProgress * 0.5f
-
+internal fun LibrarySectionDots(
+    currentTab: LibraryTab,
+    modifier: Modifier = Modifier,
+    pullProgress: () -> Float = { 0f },
+) {
+    val tabs = LibraryTab.entries
     Row(
-        modifier = modifier,
+        modifier =
+            modifier.clearAndSetSemantics {
+                contentDescription = "${currentTab.label}, section ${currentTab.ordinal + 1} of ${tabs.size}"
+            },
         horizontalArrangement = Arrangement.spacedBy(9.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         tabs.forEach { tab ->
             val isSelected = tab == currentTab
@@ -78,21 +85,28 @@ internal fun LibrarySectionDots(currentTab: LibraryTab, modifier: Modifier = Mod
             // relaid out all five dots -- and they animate during exactly the tab change the
             // title crossfade runs in. Deferring the reads keeps the layout pixel-identical
             // while dropping the per-frame recomposition entirely.
-            val dotSize = animateDpAsState(targetValue = baseSize * pullScale, label = "dotSize")
-            val dotColor = animateColorAsState(
-                targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                label = "dotColor"
-            )
+            val dotSize = animateDpAsState(targetValue = baseSize, label = "dotSize")
+            val dotColor =
+                animateColorAsState(
+                    targetValue =
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    label = "dotColor",
+                )
             Box(
-                modifier = Modifier
-                    .layout { measurable, _ ->
-                        val side = dotSize.value.roundToPx().coerceAtLeast(0)
-                        val placeable = measurable.measure(Constraints.fixed(side, side))
-                        layout(side, side) { placeable.place(0, 0) }
-                    }
-                    .drawBehind {
-                        drawCircle(color = dotColor.value)
-                    }
+                modifier =
+                    Modifier
+                        .layout { measurable, _ ->
+                            // Dots grow modestly with the pull -- noticeable, but nowhere near as large as the title.
+                            val side = (dotSize.value * (1f + pullProgress() * 0.5f)).roundToPx().coerceAtLeast(0)
+                            val placeable = measurable.measure(Constraints.fixed(side, side))
+                            layout(side, side) { placeable.place(0, 0) }
+                        }.drawBehind {
+                            drawCircle(color = dotColor.value)
+                        },
             )
         }
     }

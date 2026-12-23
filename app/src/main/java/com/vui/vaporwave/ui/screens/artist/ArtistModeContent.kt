@@ -1,119 +1,130 @@
 package com.vui.vaporwave.ui.screens.artist
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.ui.screens.library.DiscTrackRow
-import com.vui.vaporwave.ui.screens.library.shareTrack
+import com.vui.vaporwave.ui.screens.library.TrackRowActions
+import com.vui.vaporwave.ui.screens.library.leadingNumberFor
+
+private const val MODE_FADE_MS = 220
+internal const val ALBUMS_PER_ROW = 3
 
 /**
- * The Tracks / Albums content, shared by the portrait list (as one lazy item) and the landscape
- * split's right-hand list. Tracks mode groups every track under its album's header; Albums mode is
- * a 3-wide grid of the artist's albums.
+ * The Tracks / Albums content, added to the list it is called from -- the portrait list below its
+ * header, or the landscape split's right-hand list. Tracks mode groups every track under its
+ * album's header; Albums mode is a 3-wide grid of the artist's albums.
+ *
+ * These are real lazy items, so only the rows on screen are composed however many tracks the
+ * artist has. Switching modes swaps the items, which fade out and in; [animateSwitch] is false for
+ * a restored mode (coming back from an album opened from the Albums tab) so that doesn't replay
+ * as if the user had just switched tabs.
  */
-@Composable
-internal fun ArtistModeContent(
+internal fun LazyListScope.artistModeItems(
     viewMode: ArtistViewMode,
-    viewModeChangedByUser: Boolean,
+    animateSwitch: Boolean,
     tracksModeGroups: List<ArtistAlbumGroup>,
-    albumsModeGroups: List<ArtistAlbumGroup>,
+    albumRows: List<List<ArtistAlbumGroup>>,
     trackNumbers: Map<Long, Int>,
     currentTrack: AudioTrack?,
     onTrackClick: (AudioTrack) -> Unit,
-    onOpenAlbum: (String) -> Unit,
-    onAddToQueue: (AudioTrack) -> Unit,
-    onAddToPlaylist: (AudioTrack) -> Unit,
-    onOpenTrackDetails: (AudioTrack) -> Unit
+    onOpenAlbum: (ArtistAlbumGroup) -> Unit,
+    actions: TrackRowActions,
 ) {
-    val context = LocalContext.current
-    AnimatedContent(
-        targetState = viewMode,
-        // `using null`, same reasoning as the library-detail stack transition in
-        // LibraryDetailOverlay: Tracks and Albums content are rarely the same height, and
-        // AnimatedContent's default SizeTransform would clip/zoom across that
-        // difference instead of just letting the crossfade play out in place.
-        transitionSpec = {
-            if (!viewModeChangedByUser) {
-                // Skips animating a restored value -- e.g. leaving an album that
-                // was opened from the Albums tab recomposes this screen fresh, and
-                // without this guard it visibly played the Tracks-to-Albums wipe
-                // below as if the user had just switched tabs, instead of it
-                // simply already having been on Albums.
-                fadeIn(snap()) togetherWith fadeOut(snap())
-            } else {
-                // A directional wipe rather than a plain crossfade -- new content
-                // slides in from the side matching whichever tab it's coming from,
-                // old content slides out the opposite way, matching the swipe
-                // gesture's own left/right sense.
-                val direction = if (targetState == ArtistViewMode.ALBUMS) 1 else -1
-                (slideInHorizontally(initialOffsetX = { width -> direction * width }) + fadeIn()) togetherWith
-                    (slideOutHorizontally(targetOffsetX = { width -> -direction * width }) + fadeOut()) using null
+    // Items fade in and out in place as the mode changes, without sliding around the list.
+    val fade = if (animateSwitch) tween<Float>(MODE_FADE_MS) else null
+    when (viewMode) {
+        ArtistViewMode.TRACKS -> {
+            tracksModeGroups.forEachIndexed { index, group ->
+                if (index > 0) {
+                    item(key = "gap-$index") {
+                        Spacer(
+                            modifier =
+                                Modifier
+                                    .animateItem(
+                                        fadeInSpec = fade,
+                                        placementSpec = null,
+                                        fadeOutSpec = fade,
+                                    ).height(20.dp),
+                        )
+                    }
+                }
+                item(key = "header-${group.key}") {
+                    AlbumGroupHeader(
+                        group,
+                        modifier =
+                            Modifier
+                                .animateItem(
+                                    fadeInSpec = fade,
+                                    placementSpec = null,
+                                    fadeOutSpec = fade,
+                                ).padding(horizontal = 8.dp),
+                    )
+                }
+                items(group.tracks, key = { "track-${it.id}" }) { track ->
+                    DiscTrackRow(
+                        track = track,
+                        isPlayingThisTrack = currentTrack?.id == track.id,
+                        onClick = { onTrackClick(track) },
+                        onAddToQueue = { actions.onAddToQueue(track) },
+                        onAddToPlaylist = { actions.onAddToPlaylist(track) },
+                        onShare = { actions.onShare(track) },
+                        onTrackDetails = { actions.onOpenTrackDetails(track) },
+                        leadingNumber = leadingNumberFor(track, trackNumbers),
+                        modifier =
+                            Modifier
+                                .animateItem(
+                                    fadeInSpec = fade,
+                                    placementSpec = null,
+                                    fadeOutSpec = fade,
+                                ).padding(horizontal = 8.dp),
+                    )
+                }
             }
-        },
-        label = "artistViewMode",
-        modifier = Modifier.fillMaxWidth()
-    ) { mode ->
-        Column(modifier = Modifier.fillMaxWidth()) {
-            when (mode) {
-                ArtistViewMode.TRACKS -> {
-                    tracksModeGroups.forEachIndexed { index, group ->
-                        if (index > 0) {
-                            Spacer(modifier = Modifier.height(20.dp))
-                        }
-                        AlbumGroupHeader(group, modifier = Modifier.padding(horizontal = 8.dp))
-                        group.tracks.forEach { track ->
-                            DiscTrackRow(
-                                track = track,
-                                isPlayingThisTrack = currentTrack?.id == track.id,
-                                onClick = { onTrackClick(track) },
-                                onAddToQueue = { onAddToQueue(track) },
-                                onAddToPlaylist = { onAddToPlaylist(track) },
-                                onShare = { shareTrack(context, track) },
-                                onTrackDetails = { onOpenTrackDetails(track) },
-                                leadingNumber = trackNumbers[track.id] ?: track.trackNumber,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            )
-                        }
-                    }
-                }
+        }
 
-                ArtistViewMode.ALBUMS -> {
-                    albumsModeGroups.chunked(3).forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            row.forEach { group ->
-                                AlbumSquare(
-                                    group = group,
-                                    onClick = { onOpenAlbum(group.name) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            repeat(3 - row.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
+        ArtistViewMode.ALBUMS -> {
+            albumModeItems(albumRows, onOpenAlbum, fade)
+        }
+    }
+}
+
+private fun LazyListScope.albumModeItems(
+    albumRows: List<List<ArtistAlbumGroup>>,
+    onOpenAlbum: (ArtistAlbumGroup) -> Unit,
+    fade: FiniteAnimationSpec<Float>?,
+) {
+    items(albumRows, key = { "albums-${it.first().key}" }) { row ->
+        Row(
+            modifier =
+                Modifier
+                    .animateItem(
+                        fadeInSpec = fade,
+                        placementSpec = null,
+                        fadeOutSpec = fade,
+                    ).fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            row.forEach { group ->
+                AlbumSquare(
+                    group = group,
+                    onClick = { onOpenAlbum(group) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            repeat(ALBUMS_PER_ROW - row.size) {
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
     }

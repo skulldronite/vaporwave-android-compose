@@ -9,17 +9,18 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -60,12 +62,12 @@ internal fun ArtistModeToolbar(
     onAlbumSortChange: (ArtistAlbumSortOption) -> Unit,
     onShuffleClick: () -> Unit,
     animatePill: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         ViewModeToggle(viewMode = viewMode, onChange = onViewModeChange, animate = animatePill)
 
@@ -73,7 +75,7 @@ internal fun ArtistModeToolbar(
             AnimatedVisibility(
                 visible = viewMode == ArtistViewMode.ALBUMS,
                 enter = fadeIn() + scaleIn(),
-                exit = fadeOut() + scaleOut()
+                exit = fadeOut() + scaleOut(),
             ) {
                 var isSortMenuExpanded by remember { mutableStateOf(false) }
                 Box {
@@ -82,7 +84,7 @@ internal fun ArtistModeToolbar(
                     }
                     DropdownMenu(
                         expanded = isSortMenuExpanded,
-                        onDismissRequest = { isSortMenuExpanded = false }
+                        onDismissRequest = { isSortMenuExpanded = false },
                     ) {
                         ArtistAlbumSortOption.entries.forEach { option ->
                             DropdownMenuItem(
@@ -93,7 +95,7 @@ internal fun ArtistModeToolbar(
                                 onClick = {
                                     onAlbumSortChange(option)
                                     isSortMenuExpanded = false
-                                }
+                                },
                             )
                         }
                     }
@@ -105,7 +107,11 @@ internal fun ArtistModeToolbar(
 }
 
 @Composable
-private fun ViewModeToggle(viewMode: ArtistViewMode, onChange: (ArtistViewMode) -> Unit, animate: Boolean) {
+private fun ViewModeToggle(
+    viewMode: ArtistViewMode,
+    onChange: (ArtistViewMode) -> Unit,
+    animate: Boolean,
+) {
     // Each label's own measured width (including its padding) -- NOT an even weighted split of
     // the pill's total width. "Tracks" and "Albums" aren't the same length, and forcing an even
     // split (via Modifier.weight) was what blew the whole pill up to fill all the space its parent
@@ -121,43 +127,74 @@ private fun ViewModeToggle(viewMode: ArtistViewMode, onChange: (ArtistViewMode) 
     // that settling doesn't itself look like a user-triggered tab switch.
     val offsetSpec = if (animate) spring<Float>() else snap()
     val widthSpec = if (animate) spring<Float>() else snap()
-    val animatedOffsetPx by animateFloatAsState(targetValue = targetOffsetPx, animationSpec = offsetSpec, label = "pillHighlightOffset")
-    val animatedWidthPx by animateFloatAsState(targetValue = targetWidthPx, animationSpec = widthSpec, label = "pillHighlightWidth")
+    val animatedOffsetPx by animateFloatAsState(
+        targetValue = targetOffsetPx,
+        animationSpec = offsetSpec,
+        label = "pillHighlightOffset",
+    )
+    val animatedWidthPx by animateFloatAsState(
+        targetValue = targetWidthPx,
+        animationSpec = widthSpec,
+        label = "pillHighlightWidth",
+    )
 
     Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(2.dp)
-            // Resolves a concrete height from the Row's own content first, so the highlight below
-            // (which needs an explicit height to fillMaxHeight against) isn't asking this Box to
-            // size itself from a child that's simultaneously asking to fill that same size.
-            .height(IntrinsicSize.Min)
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(2.dp)
+                // Resolves a concrete height from the Row's own content first, so the highlight below
+                // (which needs an explicit height to fillMaxHeight against) isn't asking this Box to
+                // size itself from a child that's simultaneously asking to fill that same size.
+                .height(IntrinsicSize.Min),
     ) {
         if (tracksWidthPx > 0 && albumsWidthPx > 0) {
             Box(
-                modifier = Modifier
-                    .offset { IntOffset(animatedOffsetPx.roundToInt(), 0) }
-                    .width(with(density) { animatedWidthPx.toDp() })
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.primary)
+                modifier =
+                    Modifier
+                        .offset { IntOffset(animatedOffsetPx.roundToInt(), 0) }
+                        .width(with(density) { animatedWidthPx.toDp() })
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.primary),
             )
         }
-        Row {
-            listOf(ArtistViewMode.TRACKS to "Tracks", ArtistViewMode.ALBUMS to "Albums").forEach { (mode, label) ->
-                val selected = mode == viewMode
+        ViewModeLabels(viewMode, onChange, onWidth = { mode, width ->
+            if (mode == ArtistViewMode.TRACKS) tracksWidthPx = width else albumsWidthPx = width
+        })
+    }
+}
+
+@Composable
+private fun ViewModeLabels(
+    viewMode: ArtistViewMode,
+    onChange: (ArtistViewMode) -> Unit,
+    onWidth: (ArtistViewMode, Int) -> Unit,
+) {
+    Row {
+        listOf(ArtistViewMode.TRACKS to "Tracks", ArtistViewMode.ALBUMS to "Albums").forEach { (mode, label) ->
+            val selected = mode == viewMode
+            Box(
+                modifier =
+                    Modifier
+                        .onSizeChanged { size ->
+                            onWidth(mode, size.width)
+                        }.selectable(selected = selected, role = Role.Tab, onClick = { onChange(mode) })
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color =
+                        if (selected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .onSizeChanged { size ->
-                            if (mode == ArtistViewMode.TRACKS) tracksWidthPx = size.width else albumsWidthPx = size.width
-                        }
-                        .clickable { onChange(mode) }
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
                 )
             }
         }

@@ -18,10 +18,14 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vui.vaporwave.model.ThemeMode
 import com.vui.vaporwave.ui.rememberIsLandscape
+
+private const val EQUAL_COLUMN_WEIGHT = 0.5f
 
 /**
  * Theme, colours and start-up options. In landscape the title and theme picker take the left half
@@ -29,57 +33,24 @@ import com.vui.vaporwave.ui.rememberIsLandscape
  */
 @Composable
 internal fun AppearanceCard(
-    themeMode: ThemeMode,
-    onSetThemeMode: (ThemeMode) -> Unit,
-    useVaporwaveTheme: Boolean,
-    onToggleVaporwaveTheme: (Boolean) -> Unit,
-    useMaterialYou: Boolean,
-    onToggleMaterialYou: (Boolean) -> Unit,
-    useOledBlack: Boolean,
-    onToggleOledBlack: (Boolean) -> Unit,
-    useArtworkColors: Boolean,
-    onToggleArtworkColors: (Boolean) -> Unit,
-    customThemeColor: Int?,
-    otherModeHasCustomColor: Boolean,
-    onOpenColourPicker: () -> Unit,
-    artworkColorsNoteVisible: Boolean,
-    onDismissArtworkColorsNote: () -> Unit,
-    skipSplashScreen: Boolean,
-    onToggleSkipSplashScreen: (Boolean) -> Unit,
-    isEffectivelyDark: Boolean
+    state: AppearanceState,
+    actions: AppearanceActions,
 ) {
     SettingsCard {
         val isLandscape = rememberIsLandscape()
         val left: @Composable ColumnScope.() -> Unit = {
-            ThemeModePicker(themeMode, onSetThemeMode, isLandscape)
+            ThemeModePicker(state.themeMode, actions.onSetThemeMode, isLandscape)
         }
         val right: @Composable ColumnScope.() -> Unit = {
-            AppearanceToggles(
-                useVaporwaveTheme = useVaporwaveTheme,
-                onToggleVaporwaveTheme = onToggleVaporwaveTheme,
-                useMaterialYou = useMaterialYou,
-                onToggleMaterialYou = onToggleMaterialYou,
-                useOledBlack = useOledBlack,
-                onToggleOledBlack = onToggleOledBlack,
-                useArtworkColors = useArtworkColors,
-                onToggleArtworkColors = onToggleArtworkColors,
-                customThemeColor = customThemeColor,
-                otherModeHasCustomColor = otherModeHasCustomColor,
-                onOpenColourPicker = onOpenColourPicker,
-                artworkColorsNoteVisible = artworkColorsNoteVisible,
-                onDismissArtworkColorsNote = onDismissArtworkColorsNote,
-                skipSplashScreen = skipSplashScreen,
-                onToggleSkipSplashScreen = onToggleSkipSplashScreen,
-                isEffectivelyDark = isEffectivelyDark
-            )
+            AppearanceToggles(state, actions)
         }
 
         if (isLandscape) {
             // Landscape: title + theme picker on the left, the toggles on the right.
             Row(modifier = Modifier.padding(16.dp)) {
-                Column(modifier = Modifier.weight(0.5f), content = left)
+                Column(modifier = Modifier.weight(EQUAL_COLUMN_WEIGHT), content = left)
                 Spacer(modifier = Modifier.width(24.dp))
-                Column(modifier = Modifier.weight(0.5f), content = right)
+                Column(modifier = Modifier.weight(EQUAL_COLUMN_WEIGHT), content = right)
             }
         } else {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -101,21 +72,31 @@ internal fun AppearanceCard(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ThemeModePicker(themeMode: ThemeMode, onSetThemeMode: (ThemeMode) -> Unit, isLandscape: Boolean) {
+private fun ColumnScope.ThemeModePicker(
+    themeMode: ThemeMode,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    isLandscape: Boolean,
+) {
     Text(
         text = "Appearance and Personalization",
         style = if (isLandscape) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.semantics { heading() },
     )
 
     Spacer(modifier = Modifier.height(if (isLandscape) 28.dp else 16.dp))
 
-    // Theme mode: System Default / Light / Dark
+    // Theme mode: System / Light / Dark
     Text(
         text = "Theme",
-        style = if (isLandscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        style =
+            if (isLandscape) {
+                MaterialTheme.typography.titleSmall
+            } else {
+                MaterialTheme.typography.labelLarge
+            },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(modifier = Modifier.height(if (isLandscape) 12.dp else 8.dp))
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -124,19 +105,25 @@ private fun ThemeModePicker(themeMode: ThemeMode, onSetThemeMode: (ThemeMode) ->
                 selected = themeMode == mode,
                 onClick = { onSetThemeMode(mode) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = THEME_MODE_OPTIONS.size),
-                modifier = if (isLandscape) Modifier.height(48.dp) else Modifier
+                modifier = if (isLandscape) Modifier.height(48.dp) else Modifier,
             ) {
                 Text(
                     text = label,
-                    style = if (isLandscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge
+                    style =
+                        if (isLandscape) {
+                            MaterialTheme.typography.titleSmall
+                        } else {
+                            MaterialTheme.typography.labelLarge
+                        },
                 )
             }
         }
     }
 }
 
-private val THEME_MODE_OPTIONS = listOf(
-    ThemeMode.SYSTEM to "System",
-    ThemeMode.LIGHT to "Light",
-    ThemeMode.DARK to "Dark"
-)
+private val THEME_MODE_OPTIONS =
+    listOf(
+        ThemeMode.SYSTEM to "System",
+        ThemeMode.LIGHT to "Light",
+        ThemeMode.DARK to "Dark",
+    )

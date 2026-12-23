@@ -2,21 +2,28 @@ package com.vui.vaporwave.ui.state
 
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.model.CustomThemeSettings
+import com.vui.vaporwave.model.MAX_RECENT_COLOURS
+import com.vui.vaporwave.model.ThemeChoices
 import com.vui.vaporwave.model.ThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
 /** Appearance and start-up settings, with their persistence. */
-class ThemeSettings(private val scope: CoroutineScope, private val repository: MusicRepository) {
-    // Seeded synchronously from disk right here, not via loadPersisted()'s usual async
-    // load -- AppRoot reads these two (through VaporwaveTheme) on its very first
-    // composition, which happens before that async load would otherwise have resolved. Without
-    // a synchronous seed, that first frame briefly rendered whatever hardcoded default was
-    // written here regardless of what the user actually had saved -- a flash of the wrong theme
-    // (dark + Neon) right at launch.
+class ThemeSettings(
+    scope: CoroutineScope,
+    private val repository: MusicRepository,
+) {
+    private val writer = SerialWriter(scope)
+
+    // Seeded synchronously from disk right here rather than loaded asynchronously: AppRoot reads
+    // these on its very first composition, before an async load would have resolved. Without a
+    // synchronous seed, that first frame briefly rendered a hard-coded default regardless of what
+    // the user had saved -- a flash of the wrong theme (dark + Neon) right at launch.
     private val _useVaporwaveTheme = MutableStateFlow(repository.theme.useVaporwaveThemeSync())
 
     val useVaporwaveTheme: StateFlow<Boolean> = _useVaporwaveTheme.asStateFlow()
@@ -25,11 +32,11 @@ class ThemeSettings(private val scope: CoroutineScope, private val repository: M
 
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
-    private val _useMaterialYou = MutableStateFlow(false)
+    private val _useMaterialYou = MutableStateFlow(repository.theme.useMaterialYouSync())
 
     val useMaterialYou: StateFlow<Boolean> = _useMaterialYou.asStateFlow()
 
-    private val _useOledBlack = MutableStateFlow(false)
+    private val _useOledBlack = MutableStateFlow(repository.theme.useOledBlackSync())
 
     val useOledBlack: StateFlow<Boolean> = _useOledBlack.asStateFlow()
 
@@ -52,38 +59,65 @@ class ThemeSettings(private val scope: CoroutineScope, private val repository: M
 
     private var artworkNoteCountedThisVisit = false
 
-    // Tints Now Playing with the playing song's artwork colour. On until the saved value loads.
-    private val _useArtworkColors = MutableStateFlow(true)
+    // Tints Now Playing with the playing song's artwork colour.
+    private val _useArtworkColors = MutableStateFlow(repository.theme.useArtworkColorsSync())
 
     val useArtworkColors: StateFlow<Boolean> = _useArtworkColors.asStateFlow()
 
-    private val _skipSplashScreen = MutableStateFlow(false)
+    private val _skipSplashScreen = MutableStateFlow(repository.theme.skipSplashScreenSync())
 
     val skipSplashScreen: StateFlow<Boolean> = _skipSplashScreen.asStateFlow()
 
-    fun setUseVaporwaveTheme(useVaporwave: Boolean) {
-        _useVaporwaveTheme.value = useVaporwave
-        scope.launch { repository.theme.saveUseVaporwaveTheme(useVaporwave) }
+    /** The choices that decide how Now Playing is coloured, as one value (see [ThemeChoices]). */
+    val choices: StateFlow<ThemeChoices> =
+        combine(
+            _useArtworkColors,
+            _useVaporwaveTheme,
+            _useMaterialYou,
+            _customTheme,
+            ::ThemeChoices,
+        ).stateIn(
+            scope,
+            SharingStarted.Lazily,
+            ThemeChoices(_useArtworkColors.value, _useVaporwaveTheme.value, _useMaterialYou.value, _customTheme.value),
+        )
+
+    // Updates a setting on screen at once and saves it, in order with every other save.
+    private fun <T> MutableStateFlow<T>.setAndSave(
+        value: T,
+        save: suspend (T) -> Unit,
+    ) {
+        this.value = value
+        writer.write { save(value) }
     }
 
-    fun setThemeMode(mode: ThemeMode) {
-        _themeMode.value = mode
-        scope.launch { repository.theme.saveThemeMode(mode) }
-    }
+    fun setUseVaporwaveTheme(useVaporwave: Boolean) =
+        _useVaporwaveTheme.setAndSave(useVaporwave, repository.theme.writes::saveUseVaporwaveTheme)
 
-    fun setUseMaterialYou(enabled: Boolean) {
-        _useMaterialYou.value = enabled
-        scope.launch { repository.theme.saveUseMaterialYou(enabled) }
-    }
+    fun setThemeMode(mode: ThemeMode) = _themeMode.setAndSave(mode, repository.theme.writes::saveThemeMode)
+
+    fun setUseMaterialYou(enabled: Boolean) =
+        _useMaterialYou.setAndSave(enabled, repository.theme.writes::saveUseMaterialYou)
+
+    fun setUseArtworkColors(enabled: Boolean) =
+        _useArtworkColors.setAndSave(enabled, repository.theme.writes::saveUseArtworkColors)
+
+    fun setUseOledBlack(enabled: Boolean) = _useOledBlack.setAndSave(enabled, repository.theme.writes::saveUseOledBlack)
+
+    fun setSkipSplashScreen(enabled: Boolean) =
+        _skipSplashScreen.setAndSave(enabled, repository.theme.writes::saveSkipSplashScreen)
 
     fun saveCustomTheme(settings: CustomThemeSettings) {
+        val recents =
+            (listOfNotNull(settings.lightColor, settings.darkColor) + _recentColors.value)
+                .distinct()
+                .take(MAX_RECENT_COLOURS)
         _customTheme.value = settings
-        repository.theme.saveCustomTheme(settings)
-        val recents = (listOfNotNull(settings.lightColor, settings.darkColor) + _recentColors.value)
-            .distinct()
-            .take(9)
         _recentColors.value = recents
-        repository.theme.saveRecentColors(recents)
+        writer.write {
+            repository.theme.writes.saveCustomTheme(settings)
+            repository.theme.writes.saveRecentColors(recents)
+        }
     }
 
     /**
@@ -92,7 +126,10 @@ class ThemeSettings(private val scope: CoroutineScope, private val repository: M
      * visit that both are true it counts as a showing (two in total, ever); leaving Settings ends the
      * visit.
      */
-    fun updateArtworkColorsNote(active: Boolean, onSettings: Boolean) {
+    fun updateArtworkColorsNote(
+        active: Boolean,
+        onSettings: Boolean,
+    ) {
         if (!onSettings) {
             artworkNoteCountedThisVisit = false
             _artworkColorsNoteVisible.value = false
@@ -106,7 +143,7 @@ class ThemeSettings(private val scope: CoroutineScope, private val repository: M
             artworkNoteCountedThisVisit = true
             val shown = repository.theme.loadArtworkNoteShows()
             if (shown < 2) {
-                repository.theme.saveArtworkNoteShows(shown + 1)
+                writer.write { repository.theme.writes.saveArtworkNoteShows(shown + 1) }
                 _artworkColorsNoteVisible.value = true
             }
         }
@@ -114,40 +151,5 @@ class ThemeSettings(private val scope: CoroutineScope, private val repository: M
 
     fun dismissArtworkColorsNote() {
         _artworkColorsNoteVisible.value = false
-    }
-
-    fun setUseArtworkColors(enabled: Boolean) {
-        _useArtworkColors.value = enabled
-        scope.launch { repository.theme.saveUseArtworkColors(enabled) }
-    }
-
-    fun setUseOledBlack(enabled: Boolean) {
-        _useOledBlack.value = enabled
-        scope.launch { repository.theme.saveUseOledBlack(enabled) }
-    }
-
-    fun setSkipSplashScreen(enabled: Boolean) {
-        _skipSplashScreen.value = enabled
-        scope.launch { repository.theme.saveSkipSplashScreen(enabled) }
-    }
-
-    /** See ThemePreferences.skipSplashScreenSync's doc -- needed before AppRoot's first frame. */
-    fun skipSplashScreenSync(): Boolean = repository.theme.skipSplashScreenSync()
-
-    /** See ThemePreferences.themeModeSync's doc -- used to compute the launch window background. */
-    fun themeModeSync(): ThemeMode = repository.theme.themeModeSync()
-
-    /** See ThemePreferences.useOledBlackSync's doc -- used to compute the launch window background. */
-    fun useOledBlackSync(): Boolean = repository.theme.useOledBlackSync()
-
-    /** Loads the settings that are not read synchronously at construction (see the seeds above). */
-    suspend fun loadPersisted() {
-        // useVaporwaveTheme/themeMode are NOT re-read here -- both StateFlows are already seeded
-        // synchronously from the same prefs at construction time, so re-reading would just be a
-        // redundant duplicate load.
-        _useMaterialYou.value = repository.theme.loadUseMaterialYou()
-        _useOledBlack.value = repository.theme.loadUseOledBlack()
-        _useArtworkColors.value = repository.theme.loadUseArtworkColors()
-        _skipSplashScreen.value = repository.theme.loadSkipSplashScreen()
     }
 }

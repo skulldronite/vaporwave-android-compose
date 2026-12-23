@@ -13,7 +13,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -23,16 +22,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.vui.vaporwave.ui.playback.NIGHTCORE_SPEED
+import com.vui.vaporwave.ui.playback.SLOWED_SPEED
+import com.vui.vaporwave.ui.playback.approxEquals
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 
-/** Matches the Nightcore preset's own speed -- see the Nightcore preset pill's onClick. */
-internal fun isNightcoreSpeed(playbackSpeed: Float): Boolean = abs(playbackSpeed - 1.25f) < 0.01f
+internal fun isNightcoreSpeed(playbackSpeed: Float): Boolean = playbackSpeed.approxEquals(NIGHTCORE_SPEED)
+
+internal fun isSlowedSpeed(playbackSpeed: Float): Boolean = playbackSpeed.approxEquals(SLOWED_SPEED)
 
 /**
  * A 5-bar visualizer, hand-drawn like [VolumeLevelIcon] below rather than Material's static
@@ -47,20 +52,21 @@ internal fun PlaybackVisualizerIcon(
     isPlaying: Boolean,
     playbackSpeed: Float,
     tint: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    val targetSpeedMultiplier = when {
-        playbackSpeed < 0.99f -> 0.4f
-        isNightcoreSpeed(playbackSpeed) -> 1.6f
-        else -> 1f
-    }
+    val targetSpeedMultiplier =
+        when {
+            playbackSpeed < 0.99f -> 0.4f
+            isNightcoreSpeed(playbackSpeed) -> 1.6f
+            else -> 1f
+        }
     // Animating the multiplier itself (rather than jumping straight to it) is what makes a mode
     // switch read as the visualizer naturally speeding up or slowing down instead of snapping --
     // the frame loop below always reads its current (in-between) value on every frame.
     val speedMultiplier by animateFloatAsState(
         targetValue = targetSpeedMultiplier,
         animationSpec = tween(durationMillis = 1920, easing = FastOutSlowInEasing),
-        label = "visualizerSpeed"
+        label = "visualizerSpeed",
     )
     val phase = remember { mutableFloatStateOf(0f) }
     // 0 = fully live (sine-driven) motion, 1 = fully the fixed standby arch. Not reset on every
@@ -71,13 +77,15 @@ internal fun PlaybackVisualizerIcon(
 
     LaunchedEffect(isPlaying) {
         if (isPlaying) {
-            launch { standbyBlend.animateTo(0f, animationSpec = tween(1120, easing = FastOutSlowInEasing)) }
+            launch { standbyBlend.animateTo(0f, animationSpec = tween(STANDBY_BLEND_MS, easing = FastOutSlowInEasing)) }
             var lastFrameTimeNanos = 0L
             while (isActive) {
                 withFrameNanos { frameTimeNanos ->
                     if (lastFrameTimeNanos != 0L) {
-                        val deltaSeconds = (frameTimeNanos - lastFrameTimeNanos) / 1_000_000_000f
-                        phase.floatValue += deltaSeconds * speedMultiplier * VISUALIZER_BASE_CYCLES_PER_SECOND
+                        val deltaSeconds = (frameTimeNanos - lastFrameTimeNanos) / NANOS_PER_SECOND
+                        // Wrapped: the bars repeat every cycle, and an ever-growing float would slowly lose precision.
+                        phase.floatValue =
+                            (phase.floatValue + deltaSeconds * speedMultiplier * VISUALIZER_BASE_CYCLES_PER_SECOND) % 1f
                     }
                     lastFrameTimeNanos = frameTimeNanos
                 }
@@ -85,7 +93,7 @@ internal fun PlaybackVisualizerIcon(
         } else {
             // phase itself is simply left alone here (the frame loop above isn't running), so
             // the live shape this eases away from is whatever it last was, not reset to zero.
-            standbyBlend.animateTo(1f, animationSpec = tween(1120, easing = FastOutSlowInEasing))
+            standbyBlend.animateTo(1f, animationSpec = tween(STANDBY_BLEND_MS, easing = FastOutSlowInEasing))
         }
     }
 
@@ -110,11 +118,18 @@ internal fun PlaybackVisualizerIcon(
                 color = tint,
                 topLeft = Offset(x, size.height - barHeight),
                 size = Size(barWidth, barHeight),
-                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
             )
         }
     }
 }
+
+private const val NANOS_PER_SECOND = 1_000_000_000f
+private const val STANDBY_BLEND_MS = 1120
+private const val VOLUME_RADIUS_START = 0.14f
+private const val VOLUME_RADIUS_STEP = 0.10f
+private const val MIN_DRAWN_STROKE = 0.01f
+private const val MUTE_MORPH_MS = 380
 
 private const val VISUALIZER_BASE_CYCLES_PER_SECOND = 0.4375f
 
@@ -129,25 +144,40 @@ private val VISUALIZER_STANDBY_FRACTIONS = listOf(1f / 3f, 0.75f, 1f, 0.75f, 1f 
  * smoothly instead of the icon just snapping to a different glyph.
  */
 @Composable
-internal fun VolumeLevelIcon(level: Int, tint: Color, modifier: Modifier = Modifier) {
+internal fun VolumeLevelIcon(
+    level: Int,
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
     val bar1Alpha by animateFloatAsState(if (level >= 1) 1f else 0.25f, label = "vol_bar1")
     val bar2Alpha by animateFloatAsState(if (level >= 2) 1f else 0.25f, label = "vol_bar2")
     val bar3Alpha by animateFloatAsState(if (level >= 3) 1f else 0.25f, label = "vol_bar3")
     // 0 = the sound bars, 1 = a muted "X". At zero volume the bars physically morph into the X (and
     // back out again when the volume returns), rather than fading between two different glyphs.
-    val muteProgress = animateFloatAsState(
-        targetValue = if (level == 0) 1f else 0f,
-        animationSpec = tween(380, easing = FastOutSlowInEasing),
-        label = "vol_mute"
-    )
+    val muteProgress =
+        animateFloatAsState(
+            targetValue = if (level == 0) 1f else 0f,
+            animationSpec = tween(MUTE_MORPH_MS, easing = FastOutSlowInEasing),
+            label = "vol_mute",
+        )
 
     Canvas(modifier = modifier.size(30.dp)) {
-        val w = size.width
-        val h = size.height
+        drawVolumeGlyph(tint, muteProgress.value, listOf(bar1Alpha, bar2Alpha, bar3Alpha))
+    }
+}
 
-        // The speaker cone: a small square (the driver) merged with a trapezoid (the flare),
-        // traced as one closed path -- the classic volume-icon silhouette.
-        val cone = Path().apply {
+private fun DrawScope.drawVolumeGlyph(
+    tint: Color,
+    muteFraction: Float,
+    barAlphas: List<Float>,
+) {
+    val w = size.width
+    val h = size.height
+
+    // The speaker cone: a small square (the driver) merged with a trapezoid (the flare),
+    // traced as one closed path -- the classic volume-icon silhouette.
+    val cone =
+        Path().apply {
             moveTo(w * 0.12f, h * 0.38f)
             lineTo(w * 0.30f, h * 0.38f)
             lineTo(w * 0.46f, h * 0.20f)
@@ -156,57 +186,64 @@ internal fun VolumeLevelIcon(level: Int, tint: Color, modifier: Modifier = Modif
             lineTo(w * 0.12f, h * 0.62f)
             close()
         }
-        drawPath(cone, color = tint)
+    drawPath(cone, color = tint)
 
-        val m = muteProgress.value
-        val center = Offset(w * 0.46f, h * 0.5f)
-        val xCenter = Offset(w * 0.72f, h * 0.5f)
-        val strokeWidth = w * 0.05f
-        val samples = 18
+    val m = muteFraction
+    val center = Offset(w * 0.46f, h * 0.5f)
+    val xCenter = Offset(w * 0.72f, h * 0.5f)
+    val strokeWidth = w * 0.05f
+    val samples = 18
 
-        // Each bar is a polyline of points along its arc. Morphing is just sliding every point toward
-        // its place on the X: the outer bar straightens into one stroke of the X, the middle bar into
-        // the other, and the inner bar shrinks to nothing at the X's centre.
-        fun arcPoint(radius: Float, t: Float): Offset {
-            val angle = Math.toRadians((-45.0 + 90.0 * t))
-            return Offset(
-                center.x + radius * kotlin.math.cos(angle).toFloat(),
-                center.y + radius * kotlin.math.sin(angle).toFloat()
-            )
-        }
-        fun lerpOffset(a: Offset, b: Offset, f: Float) = Offset(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f)
+    // Each bar is a polyline of points along its arc. Morphing is just sliding every point toward
+    // its place on the X: the outer bar straightens into one stroke of the X, the middle bar into
+    // the other, and the inner bar shrinks to nothing at the X's centre.
+    fun arcPoint(
+        radius: Float,
+        t: Float,
+    ): Offset {
+        val angle = Math.toRadians((-45.0 + 90.0 * t))
+        return Offset(
+            center.x + radius * cos(angle).toFloat(),
+            center.y + radius * sin(angle).toFloat(),
+        )
+    }
 
-        // A compact X, about a fifth of the icon across -- roughly the size of a normal "muted" cross.
-        val topRight = Offset(w * 0.82f, h * 0.40f)
-        val bottomLeft = Offset(w * 0.62f, h * 0.60f)
-        val topLeft = Offset(w * 0.62f, h * 0.40f)
-        val bottomRight = Offset(w * 0.82f, h * 0.60f)
+    fun lerpOffset(
+        a: Offset,
+        b: Offset,
+        f: Float,
+    ) = Offset(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f)
 
-        val barAlphas = listOf(bar1Alpha, bar2Alpha, bar3Alpha)
-        for (index in 0..2) {
-            val radius = w * (0.14f + index * 0.10f)
-            val path = Path()
-            for (i in 0 until samples) {
-                val t = i / (samples - 1f)
-                val arc = arcPoint(radius, t)
-                val target = when (index) {
+    // A compact X, about a fifth of the icon across -- roughly the size of a normal "muted" cross.
+    val topRight = Offset(w * 0.82f, h * 0.40f)
+    val bottomLeft = Offset(w * 0.62f, h * 0.60f)
+    val topLeft = Offset(w * 0.62f, h * 0.40f)
+    val bottomRight = Offset(w * 0.82f, h * 0.60f)
+
+    for (index in 0..2) {
+        val radius = w * (VOLUME_RADIUS_START + index * VOLUME_RADIUS_STEP)
+        val path = Path()
+        for (i in 0 until samples) {
+            val t = i / (samples - 1f)
+            val arc = arcPoint(radius, t)
+            val target =
+                when (index) {
                     2 -> lerpOffset(topRight, bottomLeft, t)
                     1 -> lerpOffset(topLeft, bottomRight, t)
                     else -> xCenter
                 }
-                val point = lerpOffset(arc, target, m)
-                if (i == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
-            }
-            // The two bars that become the X end up fully opaque; the inner one thins away as it collapses.
-            val alpha = if (index == 0) barAlphas[index] else barAlphas[index] + (1f - barAlphas[index]) * m
-            val width = if (index == 0) strokeWidth * (1f - m) else strokeWidth
-            if (width > 0.01f) {
-                drawPath(
-                    path = path,
-                    color = tint.copy(alpha = alpha),
-                    style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
-            }
+            val point = lerpOffset(arc, target, m)
+            if (i == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+        }
+        // The two bars that become the X end up fully opaque; the inner one thins away as it collapses.
+        val alpha = if (index == 0) barAlphas[index] else barAlphas[index] + (1f - barAlphas[index]) * m
+        val width = if (index == 0) strokeWidth * (1f - m) else strokeWidth
+        if (width > MIN_DRAWN_STROKE) {
+            drawPath(
+                path = path,
+                color = tint.copy(alpha = alpha),
+                style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
         }
     }
 }

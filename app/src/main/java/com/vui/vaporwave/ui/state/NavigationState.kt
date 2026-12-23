@@ -12,27 +12,30 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.update
 
 /** Where the user is: destination, library tab, overlays, search and the detail stack. */
-class NavigationState(private val scope: CoroutineScope, private val repository: MusicRepository) {
+class NavigationState(
+    private val scope: CoroutineScope,
+    private val repository: MusicRepository,
+) {
+    private val writer = SerialWriter(scope)
+
     private val _searchQuery = MutableStateFlow("")
 
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    // Every derived flow below runs its filtering/grouping/sorting on Dispatchers.Default rather
-    // than scope's main dispatcher -- these are full-library passes, and on a large
-    // library doing them on the main thread janks the frame that triggered them.
     // Non-blank queries are debounced (so rapid typing doesn't trigger a full-library scan per
     // keystroke) but the blank case emits immediately, so clearing the search and the initial
     // library load are never held up by the 250ms delay.
     @OptIn(ExperimentalCoroutinesApi::class)
-    val debouncedSearchQuery = _searchQuery.transformLatest { query ->
-        if (query.isNotEmpty()) {
-            delay(250)
+    val debouncedSearchQuery =
+        _searchQuery.transformLatest { query ->
+            if (query.isNotEmpty()) {
+                delay(250)
+            }
+            emit(query)
         }
-        emit(query)
-    }
 
     private val _currentDestination = MutableStateFlow(AppDestination.LIBRARY)
 
@@ -75,13 +78,9 @@ class NavigationState(private val scope: CoroutineScope, private val repository:
     // artist's Albums tab pushes on top of that artist entry rather than replacing it, so
     // closing it pops back to the artist -- at whichever tab it was showing -- instead of
     // closing the whole overlay outright.
-    private val _libraryDetailStack = MutableStateFlow<List<LibraryDetail>>(emptyList())
-
-    val libraryDetailStack: StateFlow<List<LibraryDetail>> = _libraryDetailStack.asStateFlow()
-
-    private val _trackDetailsTarget = MutableStateFlow<AudioTrack?>(null)
-
-    val trackDetailsTarget: StateFlow<AudioTrack?> = _trackDetailsTarget.asStateFlow()
+    internal val overlays = NavigationOverlays()
+    val libraryDetailStack: StateFlow<List<LibraryDetail>> = overlays.libraryDetailStack
+    val trackDetailsTarget: StateFlow<AudioTrack?> = overlays.trackDetailsTarget
 
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
@@ -89,7 +88,7 @@ class NavigationState(private val scope: CoroutineScope, private val repository:
 
     fun openSearch() {
         _isSearchOpen.value = true
-        _searchOpenSequence.value++
+        _searchOpenSequence.update { it + 1 }
     }
 
     /** Closes the search card and clears the query so the library isn't left filtered behind it. */
@@ -105,38 +104,24 @@ class NavigationState(private val scope: CoroutineScope, private val repository:
     private fun commitSearchHistory(query: String) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
-        val updated = (listOf(trimmed) + _searchHistory.value.filterNot { it.equals(trimmed, ignoreCase = true) })
-            .take(20)
+        val updated =
+            (listOf(trimmed) + _searchHistory.value.filterNot { it.equals(trimmed, ignoreCase = true) })
+                .take(20)
         _searchHistory.value = updated
-        scope.launch { repository.library.saveSearchHistory(updated) }
+        writer.write { repository.library.saveSearchHistory(updated) }
     }
 
     fun removeSearchHistoryEntry(query: String) {
         val updated = _searchHistory.value.filterNot { it == query }
         _searchHistory.value = updated
-        scope.launch { repository.library.saveSearchHistory(updated) }
+        writer.write { repository.library.saveSearchHistory(updated) }
     }
 
     fun clearSearchHistory() {
         _searchHistory.value = emptyList()
-        scope.launch { repository.library.saveSearchHistory(emptyList()) }
+        writer.write { repository.library.saveSearchHistory(emptyList()) }
     }
 
-    fun openLibraryDetail(detail: LibraryDetail) {
-        _libraryDetailStack.value = _libraryDetailStack.value + detail
-    }
-
-    /** Replaces the whole detail stack (used to put it back after a page was opened over it). */
-    fun setLibraryDetailStack(stack: List<LibraryDetail>) {
-        _libraryDetailStack.value = stack
-    }
-
-    /** Pops the top of the stack -- closes the overlay outright only once it empties out. */
-    fun closeLibraryDetail() {
-        _libraryDetailStack.value = _libraryDetailStack.value.dropLast(1)
-    }
-
-    /** Updates the tab index recorded on the top-of-stack artist entry, if there is one. */
     fun setDestination(destination: AppDestination) {
         _currentDestination.value = destination
     }
@@ -148,20 +133,12 @@ class NavigationState(private val scope: CoroutineScope, private val repository:
     fun dismissSwipeHint() {
         if (_showSwipeHint.value) {
             _showSwipeHint.value = false
-            scope.launch { repository.theme.setSeenSwipeHint() }
+            writer.write { repository.theme.setSeenSwipeHint() }
         }
     }
 
     fun setNowPlayingExpanded(expanded: Boolean) {
         _isNowPlayingExpanded.value = expanded
-    }
-
-    fun openTrackDetails(track: AudioTrack) {
-        _trackDetailsTarget.value = track
-    }
-
-    fun closeTrackDetails() {
-        _trackDetailsTarget.value = null
     }
 
     /** Seeds the swipe hint and search history from disk, off the main thread. */

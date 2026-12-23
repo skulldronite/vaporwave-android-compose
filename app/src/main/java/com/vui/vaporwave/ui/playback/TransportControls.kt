@@ -2,37 +2,60 @@ package com.vui.vaporwave.ui.playback
 
 import androidx.media3.common.Player
 import com.vui.vaporwave.data.MusicRepository
+import com.vui.vaporwave.data.prefs.PlaybackSettings
 import com.vui.vaporwave.model.AudioTrack
+import com.vui.vaporwave.ui.state.SerialWriter
+import kotlinx.coroutines.CoroutineScope
 
 /** Play / pause, seeking, skipping and the repeat and shuffle modes. */
 class TransportControls(
+    scope: CoroutineScope,
     private val player: PlayerConnection,
     private val state: PlaybackState,
     private val queue: QueueController,
-    private val repository: MusicRepository
+    private val repository: MusicRepository,
 ) {
-    /** Re-applies the shuffle and repeat settings saved the last time they were changed. */
-    fun restorePreferences(controller: Player) {
-        val shuffle = repository.playback.loadShuffleEnabled()
-        if (controller.shuffleModeEnabled != shuffle) {
-            controller.shuffleModeEnabled = shuffle
-            state.shuffleFlow.value = shuffle
+    // Saves are queued in the order they were made, off the main thread.
+    private val writer = SerialWriter(scope)
+
+    /**
+     * Re-applies the saved shuffle and repeat settings to [controller], which may have disconnected since they were
+     * read.
+     */
+    fun restorePreferences(
+        controller: Player,
+        saved: PlaybackSettings,
+    ) {
+        if (controller.shuffleModeEnabled != saved.shuffle) {
+            controller.shuffleModeEnabled = saved.shuffle
+            state.shuffleFlow.value = saved.shuffle
         }
-        val repeat = repository.playback.loadRepeatMode()
-        if (controller.repeatMode != repeat) {
-            controller.repeatMode = repeat
-            state.repeatModeFlow.value = repeat
+        if (controller.repeatMode != saved.repeatMode) {
+            controller.repeatMode = saved.repeatMode
+            state.repeatModeFlow.value = saved.repeatMode
         }
     }
 
     fun togglePlayPause() {
         val controller = player.controller ?: return
-        if (controller.isPlaying) {
-            controller.pause()
-        } else {
-            if (controller.mediaItemCount == 0 && state.currentTrackFlow.value != null) {
-                state.currentTrackFlow.value?.let { queue.playTrack(it) }
-            } else {
+        val action = playPauseAction(controller.playWhenReady, controller.playbackState)
+        // Cold launch: the mini player shows the last song but nothing is loaded, so load the library.
+        val shown = state.currentTrackFlow.value
+        when {
+            action == PlayPauseAction.Pause -> {
+                controller.pause()
+            }
+
+            controller.mediaItemCount == 0 && shown != null -> {
+                queue.playTrack(shown)
+            }
+
+            else -> {
+                when (action) {
+                    PlayPauseAction.PrepareAndResume -> controller.prepare()
+                    PlayPauseAction.RestartAndResume -> controller.seekToDefaultPosition()
+                    else -> Unit
+                }
                 controller.play()
             }
         }
@@ -40,7 +63,8 @@ class TransportControls(
 
     fun seekTo(positionMs: Long) {
         val controller = player.controller ?: return
-        val clamped = positionMs.coerceIn(0L, state.durationFlow.value.coerceAtLeast(0L))
+        // The duration is 0 until the player is ready; clamp to it only once it is known.
+        val clamped = clampSeek(positionMs, state.durationFlow.value)
         controller.seekTo(clamped)
         state.positionFlow.value = clamped
     }
@@ -50,8 +74,7 @@ class TransportControls(
         // controller.duration is C.TIME_UNSET (negative) until the player reaches STATE_READY;
         // fall back to the last known duration, or skip the upper clamp entirely if neither is known yet.
         val knownDuration = controller.duration.takeIf { it > 0 } ?: state.durationFlow.value.takeIf { it > 0 }
-        val rawTarget = controller.currentPosition + offsetMs
-        val target = if (knownDuration != null) rawTarget.coerceIn(0L, knownDuration) else rawTarget.coerceAtLeast(0L)
+        val target = clampSeek(controller.currentPosition + offsetMs, knownDuration)
         controller.seekTo(target)
         state.positionFlow.value = target
     }
@@ -61,21 +84,16 @@ class TransportControls(
     }
 
     fun skipToPrevious() {
-        player.controller?.seekToPreviousMediaItem()
+        // Restarts the current song when it is past the first few seconds, like the notification button.
+        player.controller?.seekToPrevious()
     }
 
-    // OFF -> ONE -> ALL -> OFF -- matches the Now Playing repeat icon's own animated sequence
-    // (bare "1" -> "1" ringed by arrows -> arrows only -> back to bare "1").
     fun cycleRepeatMode() {
         val controller = player.controller ?: return
-        val newMode = when (controller.repeatMode) {
-            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE
-            Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL
-            else -> Player.REPEAT_MODE_OFF
-        }
+        val newMode = nextRepeatMode(controller.repeatMode)
         controller.repeatMode = newMode
         state.repeatModeFlow.value = newMode
-        repository.playback.saveRepeatMode(newMode)
+        writer.write { repository.playback.saveRepeatMode(newMode) }
     }
 
     fun toggleShuffle() {
@@ -83,7 +101,7 @@ class TransportControls(
         val newShuffle = !controller.shuffleModeEnabled
         controller.shuffleModeEnabled = newShuffle
         state.shuffleFlow.value = newShuffle
-        repository.playback.saveShuffleEnabled(newShuffle)
+        writer.write { repository.playback.saveShuffleEnabled(newShuffle) }
     }
 
     /**
@@ -95,7 +113,7 @@ class TransportControls(
         val randomTrack = pool.random()
         queue.playTrack(randomTrack, pool)
         player.controller?.shuffleModeEnabled = true
-        repository.playback.saveShuffleEnabled(true)
+        writer.write { repository.playback.saveShuffleEnabled(true) }
         state.shuffleFlow.value = true
     }
 }

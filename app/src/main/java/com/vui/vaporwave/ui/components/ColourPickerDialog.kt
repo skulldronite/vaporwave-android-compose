@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,7 +36,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.vui.vaporwave.model.CustomThemeSettings
 import com.vui.vaporwave.ui.rememberIsLandscape
+import kotlinx.collections.immutable.ImmutableList
 import kotlin.math.roundToInt
+
+private const val MIN_SEED_SATURATION = 0.08f
+private const val LANDSCAPE_PICKER_WIDTH_FRACTION = 0.92f
 
 private const val FIXED_SATURATION = 0.65f
 
@@ -44,12 +50,14 @@ private const val FIXED_VALUE = 0.85f
 private val DefaultSeed = Color(0xFF6750A4)
 
 /** One mode's (light or dark) working copy while the picker is open. */
-internal class ModeDraft(initialColor: Int?) {
+internal class ModeDraft(
+    initialColor: Int?,
+) {
     var isSet by mutableStateOf(initialColor != null)
     var hue by mutableFloatStateOf(0f)
 
     init {
-        setFromColor(initialColor ?: DefaultSeed.toArgbInt())
+        setFromColor(initialColor ?: DefaultSeed.toArgb())
     }
 
     // Only the hue is chosen; saturation and brightness are fixed at values that build a good theme.
@@ -62,15 +70,13 @@ internal class ModeDraft(initialColor: Int?) {
     fun setFromColor(argb: Int) {
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(argb, hsv)
-        if (hsv[1] >= 0.08f) hue = hsv[0]
+        if (hsv[1] >= MIN_SEED_SATURATION) hue = hsv[0]
     }
 }
 
-private fun Color.toArgbInt(): Int = android.graphics.Color.argb(255, (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
-
 /**
- * Picks the theme colour: a hue slider, a hex field, the last colours used, and separate Light and
- * Dark tabs. "Use" saves both tabs; "Cancel" discards edits to both; "Reset" clears the current
+ * Picks the theme colour: a hue slider, the last colours used, and separate Light and Dark tabs. "Use" saves both tabs;
+ * "Cancel" discards edits to both; "Reset" clears the current
  * tab so that mode goes back to the default theme. The card is drawn from the app's own theme, so
  * it follows light, dark and OLED on its own.
  */
@@ -78,9 +84,10 @@ private fun Color.toArgbInt(): Int = android.graphics.Color.argb(255, (red * 255
 fun ColourPickerDialog(
     initial: CustomThemeSettings,
     startOnDark: Boolean,
-    recentColors: List<Int>,
+    recentColors: ImmutableList<Int>,
     onUse: (CustomThemeSettings) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val light = remember { ModeDraft(initial.lightColor) }
     val dark = remember { ModeDraft(initial.darkColor) }
@@ -90,59 +97,36 @@ fun ColourPickerDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 6.dp,
-            modifier = Modifier
-                .padding(horizontal = if (isLandscape) 24.dp else 16.dp, vertical = 16.dp)
-                .fillMaxWidth(if (isLandscape) 0.92f else 1f)
+            modifier =
+                modifier
+                    .padding(horizontal = if (isLandscape) 24.dp else 16.dp, vertical = 16.dp)
+                    .fillMaxWidth(if (isLandscape) LANDSCAPE_PICKER_WIDTH_FRACTION else 1f),
         ) {
             Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 20.dp)
+                modifier =
+                    Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
             ) {
-                Text(
-                    text = "Colour Picker",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                PrimaryTabRow(
-                    selectedTabIndex = if (darkTab) 1 else 0,
-                    containerColor = Color.Transparent
-                ) {
-                    Tab(selected = !darkTab, onClick = { darkTab = false }, text = { Text("Light") })
-                    Tab(selected = darkTab, onClick = { darkTab = true }, text = { Text("Dark") })
+                PickerModeHeader(darkTab, onDarkTabChange = { darkTab = it })
+                PickerUnsetMessage(draft.isSet)
+
+                val buttons: @Composable () -> Unit = {
+                    PickerButtons(
+                        onReset = {
+                            draft.isSet = false
+                            draft.setFromColor(DefaultSeed.toArgb())
+                        },
+                        onCancel = onDismiss,
+                        onUse = { onUse(light.toSettings(dark)) },
+                    )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                // Driven by one animated number rather than by the layout system's own size animations:
-                // the height grows from nothing while the text fades in, and does the reverse when a
-                // colour is picked. (animateContentSize/AnimatedVisibility did nothing visible here in
-                // landscape, where the dialog is already as tall as the screen allows.)
-                val messageProgress by animateFloatAsState(
-                    targetValue = if (draft.isSet) 0f else 1f,
-                    animationSpec = tween(300),
-                    label = "colour_picker_message"
-                )
-                Text(
-                    text = "You haven't selected a colour yet. Selecting one, will change the theme of Vaporwave.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = messageProgress }
-                        .layout { measurable, constraints ->
-                            val placeable = measurable.measure(constraints.copy(minHeight = 0))
-                            val fullHeight = placeable.height + 12.dp.roundToPx()
-                            layout(placeable.width, (fullHeight * messageProgress).roundToInt()) {
-                                placeable.place(0, 0)
-                            }
-                        }
-                )
 
                 if (isLandscape) {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -150,14 +134,7 @@ fun ColourPickerDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             PickerExtras(draft, recentColors)
                             Spacer(modifier = Modifier.height(12.dp))
-                            PickerButtons(
-                                onReset = {
-                                    draft.isSet = false
-                                    draft.setFromColor(DefaultSeed.toArgbInt())
-                                },
-                                onCancel = onDismiss,
-                                onUse = { onUse(light.toSettings(dark)) }
-                            )
+                            buttons()
                         }
                     }
                 } else {
@@ -165,21 +142,65 @@ fun ColourPickerDialog(
                     Spacer(modifier = Modifier.height(16.dp))
                     PickerExtras(draft, recentColors)
                     Spacer(modifier = Modifier.height(16.dp))
-                    PickerButtons(
-                        onReset = {
-                            draft.isSet = false
-                            draft.setFromColor(DefaultSeed.toArgbInt())
-                        },
-                        onCancel = onDismiss,
-                        onUse = { onUse(light.toSettings(dark)) }
-                    )
+                    buttons()
                 }
             }
         }
     }
 }
 
-private fun ModeDraft.toSettings(dark: ModeDraft) = CustomThemeSettings(
-    lightColor = if (isSet) colorInt else null,
-    darkColor = if (dark.isSet) dark.colorInt else null
-)
+private fun ModeDraft.toSettings(dark: ModeDraft) =
+    CustomThemeSettings(
+        lightColor = if (isSet) colorInt else null,
+        darkColor = if (dark.isSet) dark.colorInt else null,
+    )
+
+@Composable
+private fun PickerUnsetMessage(isSet: Boolean) {
+    // Driven by one animated number rather than by the layout system's own size animations:
+    // the height grows from nothing while the text fades in, and does the reverse when a
+    // colour is picked. (animateContentSize/AnimatedVisibility did nothing visible here in
+    // landscape, where the dialog is already as tall as the screen allows.)
+    val messageProgress by animateFloatAsState(
+        targetValue = if (isSet) 0f else 1f,
+        animationSpec = tween(300),
+        label = "colour_picker_message",
+    )
+    Text(
+        text = "You haven't selected a colour yet. Selecting one will change the theme of Vaporwave.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer { alpha = messageProgress }
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minHeight = 0))
+                    val fullHeight = placeable.height + 12.dp.roundToPx()
+                    layout(placeable.width, (fullHeight * messageProgress).roundToInt()) {
+                        placeable.place(0, 0)
+                    }
+                },
+    )
+}
+
+@Composable
+private fun ColumnScope.PickerModeHeader(
+    darkTab: Boolean,
+    onDarkTabChange: (Boolean) -> Unit,
+) {
+    Text(
+        text = "Colour Picker",
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.Bold,
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    PrimaryTabRow(
+        selectedTabIndex = if (darkTab) 1 else 0,
+        containerColor = Color.Transparent,
+    ) {
+        Tab(selected = !darkTab, onClick = { onDarkTabChange(false) }, text = { Text("Light") })
+        Tab(selected = darkTab, onClick = { onDarkTabChange(true) }, text = { Text("Dark") })
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+}

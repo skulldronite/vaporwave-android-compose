@@ -17,5 +17,5 @@ data class RecentAudioEntry(
     val title: String,
     val openedAtMs: Long,
     val artworkUri: Uri? = null,
-    val sizeBytes: Long = 0L
+    val sizeBytes: Long = 0L,
 )

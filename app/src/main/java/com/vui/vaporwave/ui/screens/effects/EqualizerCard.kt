@@ -1,6 +1,5 @@
 package com.vui.vaporwave.ui.screens.effects
 
-import android.media.audiofx.Equalizer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,15 +23,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vui.vaporwave.ui.rememberIsLandscape
+import kotlinx.collections.immutable.ImmutableList
+
+private const val EQ_HEADER_WEIGHT = 0.36f
+private const val EQ_BANDS_WEIGHT = 0.64f
 
 /**
  * A tile underneath the tempo/pitch card for a real, hardware-backed equalizer -- attaches
@@ -44,11 +48,12 @@ import com.vui.vaporwave.ui.rememberIsLandscape
 @Composable
 internal fun EqualizerCard(
     isEnabled: Boolean,
-    bandGains: List<Float>,
+    bandGains: ImmutableList<Float>,
     onSetEqualizer: (Boolean, List<Float>) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    val bandInfo = rememberEqualizerBandInfo()
+    val support = rememberEqualizerSupport()
+    val bandInfo = (support as? EqualizerSupport.Available)?.info
     var showWarningDialog by remember { mutableStateOf(false) }
 
     // Local working copy for immediate slider feedback, matching the speed/pitch sliders' own
@@ -57,37 +62,13 @@ internal fun EqualizerCard(
     // the persisted gains finish loading from disk, and re-keying on bandGains would otherwise
     // reset this list back to flat zeros the moment that late load lands, wiping out whatever the
     // user had just been dragging in the real, visible instance.
-    val workingGains = remember(bandInfo) {
-        mutableStateListOf<Float>().apply {
-            val count = bandInfo?.bandCount ?: 0
-            addAll(if (bandGains.size == count) bandGains else List(count) { 0f })
-        }
-    }
+    val draft = rememberEqualizerDraft(bandInfo, bandGains)
+    val workingGains = draft.values
 
     if (showWarningDialog) {
-        AlertDialog(
-            onDismissRequest = { showWarningDialog = false },
-            title = { Text("Enable Equalizer?") },
-            text = {
-                Text(
-                    "Using this equalizer on top of your device's built-in (OEM) sound " +
-                        "enhancements could cause audio glitches or unexpected behavior. If you " +
-                        "notice issues, try disabling your device's own sound effects first."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showWarningDialog = false
-                    onSetEqualizer(true, workingGains.toList())
-                }) {
-                    Text("Enable Anyway")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showWarningDialog = false }) {
-                    Text("Cancel")
-                }
-            }
+        EqualizerWarningDialog(
+            onDismiss = { showWarningDialog = false },
+            onEnable = { onSetEqualizer(true, workingGains.toList()) },
         )
     }
 
@@ -102,52 +83,14 @@ internal fun EqualizerCard(
                 } else {
                     onSetEqualizer(false, workingGains.toList())
                 }
-            }
+            },
         )
     }
     val bands: @Composable () -> Unit = {
-        if (bandInfo != null) EqualizerBands(bandInfo, workingGains, isEnabled, onSetEqualizer)
+        if (bandInfo != null) EqualizerBands(bandInfo, draft, isEnabled, onSetEqualizer)
     }
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        if (rememberIsLandscape()) {
-            // Landscape: title + switch on the left, the band sliders on the right.
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(0.36f)) {
-                    header()
-                    if (bandInfo == null) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        NotSupportedNote()
-                    }
-                }
-                if (bandInfo != null) {
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Box(modifier = Modifier.weight(0.64f)) {
-                        bands()
-                    }
-                }
-            }
-        } else {
-            Column(modifier = Modifier.padding(16.dp)) {
-                header()
-
-                if (bandInfo == null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    NotSupportedNote()
-                } else {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    bands()
-                }
-            }
-        }
-    }
+    EqualizerLayout(support is EqualizerSupport.Unsupported, bandInfo != null, header, bands, modifier)
 }
 
 @Composable
@@ -155,31 +98,31 @@ private fun EqualizerHeader(
     title: String,
     isEnabled: Boolean,
     switchEnabled: Boolean,
-    onToggle: (Boolean) -> Unit
+    onToggle: (Boolean) -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = Icons.Default.GraphicEq,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(20.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
             )
         }
         Switch(
             checked = isEnabled,
             onCheckedChange = onToggle,
-            enabled = switchEnabled
+            enabled = switchEnabled,
         )
     }
 }
@@ -189,6 +132,90 @@ private fun NotSupportedNote() {
     Text(
         text = "Not supported on this device.",
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+@Composable
+private fun EqualizerWarningDialog(
+    onDismiss: () -> Unit,
+    onEnable: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { onDismiss() },
+        title = { Text("Enable Equalizer?") },
+        text = {
+            Text(
+                "Using this equalizer on top of your device's built-in (OEM) sound " +
+                    "enhancements could cause audio glitches or unexpected behavior. If you " +
+                    "notice issues, try disabling your device's own sound effects first.",
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                onEnable()
+            }) {
+                Text("Enable Anyway")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onDismiss() }) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
+@Composable
+private fun EqualizerLayout(
+    isUnsupported: Boolean,
+    hasBands: Boolean,
+    header: @Composable () -> Unit,
+    bands: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val currentHeader = rememberUpdatedState(header)
+    val currentBands = rememberUpdatedState(bands)
+    val movableHeader = remember { movableContentOf { currentHeader.value() } }
+    val movableBands = remember { movableContentOf { currentBands.value() } }
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        if (rememberIsLandscape()) {
+            // Landscape: title + switch on the left, the band sliders on the right.
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(EQ_HEADER_WEIGHT)) {
+                    movableHeader()
+                    if (isUnsupported) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        NotSupportedNote()
+                    }
+                }
+                if (hasBands) {
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Box(modifier = Modifier.weight(EQ_BANDS_WEIGHT)) {
+                        movableBands()
+                    }
+                }
+            }
+        } else {
+            Column(modifier = Modifier.padding(16.dp)) {
+                movableHeader()
+
+                if (isUnsupported) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    NotSupportedNote()
+                } else if (hasBands) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    movableBands()
+                }
+            }
+        }
+    }
 }

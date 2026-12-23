@@ -10,7 +10,9 @@ import com.vui.vaporwave.data.prefs.ThemePreferences
  * file, [editor] changes tags and deletes, [lyrics] finds lyrics, and the three preference stores
  * persist settings, the user's library data and playback state.
  */
-class MusicRepository(context: Context) {
+class MusicRepository(
+    context: Context,
+) {
     val scanner = LibraryScanner(context)
     val resolver = TrackResolver(context)
     val editor = TrackEditor(context)

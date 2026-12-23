@@ -1,6 +1,5 @@
 package com.vui.vaporwave.ui.app
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -13,7 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.ui.AppDestination
 import com.vui.vaporwave.ui.LibraryDetail
-import com.vui.vaporwave.ui.MusicViewModel
+import com.vui.vaporwave.ui.state.NavigationState
 
 /**
  * Bookkeeping for "hand-offs" from Now Playing to another page (FX Studio, Settings, an album or
@@ -67,40 +66,53 @@ class NowPlayingHandoff {
         returnToFrom = null
         returnDetailDepth = null
         returnFromTrackDetails = false
+        parkedDetailStack = emptyList()
     }
 
     /** Now Playing -> FX Studio / Settings. */
-    fun openFullPage(viewModel: MusicViewModel, target: AppDestination) {
-        destinationBefore = viewModel.navigation.currentDestination.value
+    fun openFullPage(
+        navigation: NavigationState,
+        target: AppDestination,
+    ) {
+        destinationBefore = navigation.currentDestination.value
         returnToFrom = target
-        if (viewModel.navigation.isSearchOpen.value) searchParked = true
-        parkedDetailStack = viewModel.navigation.libraryDetailStack.value
-        viewModel.navigation.setLibraryDetailStack(emptyList())
-        viewModel.navigation.closeTrackDetails()
-        viewModel.navigation.setNowPlayingExpanded(false)
-        viewModel.navigation.setDestination(target)
+        if (navigation.isSearchOpen.value) searchParked = true
+        parkedDetailStack = navigation.libraryDetailStack.value
+        navigation.overlays.setLibraryDetailStack(emptyList())
+        navigation.overlays.closeTrackDetails()
+        navigation.setNowPlayingExpanded(false)
+        navigation.setDestination(target)
     }
 
     /** Now Playing -> album / artist / genre page; back returns here. */
-    fun openDetail(viewModel: MusicViewModel, detail: LibraryDetail) {
-        returnDetailDepth = viewModel.navigation.libraryDetailStack.value.size
-        viewModel.navigation.setNowPlayingExpanded(false)
-        viewModel.navigation.openLibraryDetail(detail)
+    fun openDetail(
+        navigation: NavigationState,
+        detail: LibraryDetail,
+    ) {
+        returnDetailDepth = navigation.libraryDetailStack.value.size
+        navigation.setNowPlayingExpanded(false)
+        navigation.overlays.openLibraryDetail(detail)
     }
 
     /** Now Playing -> Track Details; back returns here. */
-    fun openTrackDetails(viewModel: MusicViewModel, track: AudioTrack) {
+    fun openTrackDetails(
+        navigation: NavigationState,
+        track: AudioTrack,
+    ) {
         returnFromTrackDetails = true
-        viewModel.navigation.setNowPlayingExpanded(false)
-        viewModel.navigation.openTrackDetails(track)
+        navigation.setNowPlayingExpanded(false)
+        navigation.overlays.openTrackDetails(track)
     }
 }
 
 @Composable
-fun HandoffEffects(viewModel: MusicViewModel, handoff: NowPlayingHandoff) {
-    val destination by viewModel.navigation.currentDestination.collectAsStateWithLifecycle()
-    val isSearchOpen by viewModel.navigation.isSearchOpen.collectAsStateWithLifecycle()
-    val isNowPlayingExpanded by viewModel.navigation.isNowPlayingExpanded.collectAsStateWithLifecycle()
+fun HandoffEffects(
+    navigation: NavigationState,
+    handoff: NowPlayingHandoff,
+) {
+    val destination by navigation.currentDestination.collectAsStateWithLifecycle()
+    val isSearchOpen by navigation.isSearchOpen.collectAsStateWithLifecycle()
+    val isNowPlayingExpanded by navigation.isNowPlayingExpanded.collectAsStateWithLifecycle()
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
@@ -117,6 +129,8 @@ fun HandoffEffects(viewModel: MusicViewModel, handoff: NowPlayingHandoff) {
     LaunchedEffect(destination) {
         if (handoff.returnToFrom != null && destination != handoff.returnToFrom) {
             handoff.returnToFrom = null
+            // Nothing will go back to the album page that was parked for it.
+            handoff.parkedDetailStack = emptyList()
         }
         // Search can only have been opened from the Library, so being back there ends the parking.
         if (destination == AppDestination.LIBRARY) handoff.unparkSearch()

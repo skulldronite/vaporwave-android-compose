@@ -11,55 +11,50 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vui.vaporwave.ui.rememberIsLandscape
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
+
+private const val CONTROLS_COLUMN_WEIGHT = 0.5f
 
 @Composable
 fun EffectsScreen(
     currentSpeed: Float,
     currentPitch: Float,
-    isSlowedAndReverb: Boolean,
     onSetSpeedAndPitch: (Float, Float) -> Unit,
     isEqEnabled: Boolean,
-    eqBandGains: List<Float>,
+    eqBandGains: ImmutableList<Float>,
     onSetEqualizer: (Boolean, List<Float>) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    // Local drag state gives the slider immediate visual feedback while dragging, without
-    // flooding ExoPlayer's Sonic audio processor with a playbackParameters update on every
-    // touch frame -- the controller is only touched once the drag settles.
-    var speedDrag by remember(currentSpeed) { mutableFloatStateOf(currentSpeed) }
-    var pitchDrag by remember(currentPitch) { mutableFloatStateOf(currentPitch) }
+    val isLandscape = rememberIsLandscape()
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            // Padding goes *inside* the scroll: outside it, the 16dp margin clipped scrolled
-            // content short of the top and bottom edges, leaving a visible opaque strip there.
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier =
+            modifier
+                .fillMaxSize()
+                // Padding goes *inside* the scroll: outside it, the 16dp margin clipped scrolled
+                // content short of the top and bottom edges, leaving a visible opaque strip there.
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (rememberIsLandscape()) {
+        if (isLandscape) {
             // Landscape: presets (title, then bigger buttons underneath) on the left, the
             // tempo/pitch sliders on the right.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 LandscapePresets(currentSpeed, currentPitch, onSetSpeedAndPitch)
                 SpeedPitchCard(
-                    speed = speedDrag,
-                    pitch = pitchDrag,
-                    onSpeedChange = { speedDrag = it },
-                    onPitchChange = { pitchDrag = it },
+                    speed = currentSpeed,
+                    pitch = currentPitch,
                     onSetSpeedAndPitch = onSetSpeedAndPitch,
-                    modifier = Modifier.weight(0.5f)
+                    modifier = Modifier.weight(CONTROLS_COLUMN_WEIGHT),
                 )
             }
         } else {
@@ -68,12 +63,10 @@ fun EffectsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             SpeedPitchCard(
-                speed = speedDrag,
-                pitch = pitchDrag,
-                onSpeedChange = { speedDrag = it },
-                onPitchChange = { pitchDrag = it },
+                speed = currentSpeed,
+                pitch = currentPitch,
                 onSetSpeedAndPitch = onSetSpeedAndPitch,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         }
 
@@ -82,7 +75,7 @@ fun EffectsScreen(
         EqualizerCard(
             isEnabled = isEqEnabled,
             bandGains = eqBandGains,
-            onSetEqualizer = onSetEqualizer
+            onSetEqualizer = onSetEqualizer,
         )
     }
 }

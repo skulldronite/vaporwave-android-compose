@@ -9,60 +9,64 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.vui.vaporwave.model.AudioTrack
-
-enum class LibrarySortOption(val label: String, val icon: ImageVector) {
-    NAME("Name", Icons.Default.SortByAlpha),
-    DATE_ADDED("Date Added", Icons.Default.Schedule),
-    ARTIST("Artist", Icons.Default.Person),
-    TRACK_NUMBER("Track Number", Icons.Default.FormatListNumbered),
-    SHORTEST("Shortest First", Icons.Default.ArrowUpward),
-    LONGEST("Longest First", Icons.Default.ArrowDownward),
-    MOST_TRACKS("Most Tracks", Icons.Default.ArrowDownward),
-    LEAST_TRACKS("Least Tracks", Icons.Default.ArrowUpward)
-}
+import com.vui.vaporwave.model.sortedByName
 
 // Allocated once rather than inline at each call site: a fresh list on every recomposition is a
 // new instance for the toolbar to compare, so it could never be skipped.
 
 /** Sort options for the Albums, Genres and Artists lists. */
-internal val SUMMARY_SORT_OPTIONS = listOf(
-    LibrarySortOption.NAME,
-    LibrarySortOption.MOST_TRACKS,
-    LibrarySortOption.LEAST_TRACKS
-)
+internal val SUMMARY_SORT_OPTIONS =
+    listOf(
+        LibrarySortOption.NAME,
+        LibrarySortOption.MOST_TRACKS,
+        LibrarySortOption.LEAST_TRACKS,
+    )
 
 /** Sort options for plain track lists (Tracks and Favourites). */
 internal val TRACK_LIST_SORT_OPTIONS = listOf(LibrarySortOption.NAME, LibrarySortOption.ARTIST)
 
 /** Default sort options for artist, playlist and spotlight detail pages. */
-internal val DETAIL_SORT_OPTIONS = listOf(
-    LibrarySortOption.NAME,
-    LibrarySortOption.DATE_ADDED,
-    LibrarySortOption.ARTIST
-)
+internal val DETAIL_SORT_OPTIONS =
+    listOf(
+        LibrarySortOption.NAME,
+        LibrarySortOption.DATE_ADDED,
+        LibrarySortOption.ARTIST,
+    )
 
-// CASE_INSENSITIVE_ORDER rather than sortedBy { it.lowercase() }: the selector in sortedBy runs
-// on every comparison, so lowercasing there allocates O(n log n) throwaway strings for a sort
-// that is otherwise allocation-free.
-internal fun sortTracks(tracks: List<AudioTrack>, sortOption: LibrarySortOption): List<AudioTrack> = when (sortOption) {
-    LibrarySortOption.NAME -> tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+/** By disc, then number, then title. Untagged tracks (trackNumber == 0) sort after every numbered one. */
+internal val discThenTrackOrder: Comparator<AudioTrack> =
+    compareBy<AudioTrack>({ it.disc }, {
+        if (it.trackNumber ==
+            0
+        ) {
+            Int.MAX_VALUE
+        } else {
+            it.trackNumber
+        }
+    })
+        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
 
-    LibrarySortOption.DATE_ADDED -> tracks.sortedByDescending { it.dateAddedMs }
+// Names sort the way the device's language expects, ignoring case and accents (see sortedByName).
+internal fun sortTracks(
+    tracks: List<AudioTrack>,
+    sortOption: LibrarySortOption,
+): List<AudioTrack> =
+    when (sortOption) {
+        LibrarySortOption.NAME -> tracks.sortedByName { it.title }
 
-    LibrarySortOption.ARTIST -> tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.artist })
+        LibrarySortOption.DATE_ADDED -> tracks.sortedByDescending { it.dateAddedMs }
 
-    // Untagged tracks (trackNumber == 0) sort after every numbered one rather than jumping
-    // to the front.
-    LibrarySortOption.TRACK_NUMBER -> tracks.sortedBy { if (it.trackNumber == 0) Int.MAX_VALUE else it.trackNumber }
+        LibrarySortOption.ARTIST -> tracks.sortedByName { it.artist }
 
-    LibrarySortOption.SHORTEST -> tracks.sortedBy { it.durationMs }
+        LibrarySortOption.TRACK_NUMBER -> tracks.sortedWith(discThenTrackOrder)
 
-    LibrarySortOption.LONGEST -> tracks.sortedByDescending { it.durationMs }
+        LibrarySortOption.SHORTEST -> tracks.sortedBy { it.durationMs }
 
-    // Album/artist-only options; a bare track list has no "track count" of its own.
-    LibrarySortOption.MOST_TRACKS, LibrarySortOption.LEAST_TRACKS ->
-        tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-}
+        LibrarySortOption.LONGEST -> tracks.sortedByDescending { it.durationMs }
+
+        // Album/artist-only options; a bare track list has no "track count" of its own.
+        LibrarySortOption.MOST_TRACKS, LibrarySortOption.LEAST_TRACKS -> tracks.sortedByName { it.title }
+    }
 
 /**
  * The number to show on each track's left edge in [DiscTrackRow]'s disc-grouped layouts (album
@@ -77,11 +81,18 @@ internal fun sortTracks(tracks: List<AudioTrack>, sortOption: LibrarySortOption)
  */
 internal fun stableTrackNumbers(tracks: List<AudioTrack>): Map<Long, Int> {
     val numbers = mutableMapOf<Long, Int>()
-    tracks.groupBy { it.discNumber }.forEach { (_, discTracks) ->
-        val canonicalOrder = discTracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+    tracks.groupBy { it.disc }.forEach { (_, discTracks) ->
+        // Fallback numbers skip the ones the disc's tagged tracks already use, so no number shows twice.
+        val taken = discTracks.mapNotNullTo(HashSet()) { it.trackNumber.takeIf { number -> number > 0 } }
         var nextFallback = 1
-        canonicalOrder.forEach { track ->
-            numbers[track.id] = if (track.trackNumber > 0) track.trackNumber else nextFallback++
+        discTracks.sortedByName { it.title }.forEach { track ->
+            numbers[track.id] =
+                if (track.trackNumber > 0) {
+                    track.trackNumber
+                } else {
+                    while (nextFallback in taken) nextFallback++
+                    nextFallback++
+                }
         }
     }
     return numbers
@@ -89,15 +100,16 @@ internal fun stableTrackNumbers(tracks: List<AudioTrack>): Map<Long, Int> {
 
 /**
  * Album / genre / artist rows: ordered by track count for the "most / least tracks" options, and
- * by name (ignoring case) otherwise.
+ * by name otherwise.
  */
 internal fun <T> sortSummaries(
     items: List<T>,
     sortOption: LibrarySortOption,
     name: (T) -> String,
-    trackCount: (T) -> Int
-): List<T> = when (sortOption) {
-    LibrarySortOption.MOST_TRACKS -> items.sortedByDescending(trackCount)
-    LibrarySortOption.LEAST_TRACKS -> items.sortedBy(trackCount)
-    else -> items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, name))
-}
+    trackCount: (T) -> Int,
+): List<T> =
+    when (sortOption) {
+        LibrarySortOption.MOST_TRACKS -> items.sortedByDescending(trackCount)
+        LibrarySortOption.LEAST_TRACKS -> items.sortedBy(trackCount)
+        else -> items.sortedByName(name = name)
+    }

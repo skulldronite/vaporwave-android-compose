@@ -8,9 +8,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.vui.vaporwave.data.tagging.MetadataFields
+import com.vui.vaporwave.encodeJpeg
 import com.vui.vaporwave.model.ExtendedTrackMetadata
 import com.vui.vaporwave.ui.MetadataEditTarget
-import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The editable fields of the metadata editor, prefilled from the target's current tags. Every
@@ -18,7 +20,10 @@ import java.io.ByteArrayOutputStream
  * value -- an untouched blank field would silently wipe that tag.
  */
 @Stable
-internal class MetadataFormState(target: MetadataEditTarget, extended: ExtendedTrackMetadata) {
+internal class MetadataFormState(
+    target: MetadataEditTarget,
+    extended: ExtendedTrackMetadata,
+) {
     private val track = (target as? MetadataEditTarget.Track)?.track
 
     var title by mutableStateOf(track?.title.orEmpty())
@@ -26,40 +31,66 @@ internal class MetadataFormState(target: MetadataEditTarget, extended: ExtendedT
         when (target) {
             is MetadataEditTarget.Track -> target.track.artist
             is MetadataEditTarget.Album -> target.artist
-        }
+        },
     )
     var album by mutableStateOf(
         when (target) {
             is MetadataEditTarget.Track -> target.track.album
             is MetadataEditTarget.Album -> target.name
-        }
+        },
     )
-    var albumArtist by mutableStateOf(extended.albumArtist ?: artist)
+    var albumArtist by mutableStateOf(extended.albumArtist.orEmpty())
     var genre by mutableStateOf(extended.genre.orEmpty())
     var recordingDate by mutableStateOf(extended.recordingDate.orEmpty())
-    var trackNumber by mutableStateOf(track?.trackNumber?.takeIf { it > 0 }?.toString().orEmpty())
-    var discNumber by mutableStateOf(track?.discNumber?.takeIf { it > 0 }?.toString().orEmpty())
+    var trackNumber by mutableStateOf(
+        track
+            ?.trackNumber
+            ?.takeIf { it > 0 }
+            ?.toString()
+            .orEmpty(),
+    )
+    var discNumber by mutableStateOf(
+        track
+            ?.discNumber
+            ?.takeIf { it > 0 }
+            ?.toString()
+            .orEmpty(),
+    )
 
     /** The artwork picked and cropped in this session, if any. */
     var croppedArtwork by mutableStateOf<Bitmap?>(null)
 
-    fun toFields() = MetadataFields(
-        title = title,
-        artist = artist,
-        album = album,
-        albumArtist = albumArtist,
-        genre = genre,
-        recordingDate = recordingDate,
-        trackNumber = trackNumber.toIntOrNull() ?: 0,
-        discNumber = discNumber.toIntOrNull() ?: 0,
-        artworkJpeg = croppedArtwork?.let { toJpegBytes(it) }
-    )
+    /** The text fields exactly as prefilled, to tell which ones an album edit actually changed. */
+    val baseline: MetadataFields = textFields(artworkJpeg = null)
+
+    /** The edited fields; encoding the picked artwork is real work, so it runs off the main thread. */
+    suspend fun toFields(): MetadataFields {
+        val fields = textFields(artworkJpeg = null)
+        val artwork = croppedArtwork
+        val jpeg = if (artwork == null) null else withContext(Dispatchers.Default) { toJpegBytes(artwork) }
+        return fields.copy(artworkJpeg = jpeg)
+    }
+
+    private fun textFields(artworkJpeg: ByteArray?) =
+        MetadataFields(
+            title = title,
+            artist = artist,
+            album = album,
+            albumArtist = albumArtist,
+            genre = genre,
+            recordingDate = recordingDate,
+            trackNumber = trackNumber.toIntOrNull() ?: 0,
+            discNumber = discNumber.toIntOrNull() ?: 0,
+            artworkJpeg = artworkJpeg,
+        )
 }
 
 @Composable
-internal fun rememberMetadataFormState(target: MetadataEditTarget, extended: ExtendedTrackMetadata): MetadataFormState = remember(target, extended) { MetadataFormState(target, extended) }
+internal fun rememberMetadataFormState(
+    target: MetadataEditTarget,
+    extended: ExtendedTrackMetadata,
+): MetadataFormState = remember(target, extended) { MetadataFormState(target, extended) }
 
-private fun toJpegBytes(bitmap: Bitmap): ByteArray = ByteArrayOutputStream().use { out ->
-    bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
-    out.toByteArray()
-}
+private const val ARTWORK_JPEG_QUALITY = 92
+
+internal fun toJpegBytes(bitmap: Bitmap): ByteArray = bitmap.encodeJpeg(ARTWORK_JPEG_QUALITY)

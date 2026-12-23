@@ -4,11 +4,13 @@ import android.net.Uri
 import com.vui.vaporwave.data.MusicRepository
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.LyricsResult
+import com.vui.vaporwave.ui.state.SerialWriter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -17,11 +19,11 @@ import kotlinx.coroutines.launch
 class LyricsState(
     private val scope: CoroutineScope,
     private val repository: MusicRepository,
-    private val currentTrack: StateFlow<AudioTrack?>
+    private val currentTrack: StateFlow<AudioTrack?>,
 ) {
-    // Null means "no synced lyrics for the current track" (no .lrc found, unreadable, or empty
-    // once parsed) -- re-resolved by the currentTrack collector below every time the playing
-    // track's id actually changes.
+    // Null means "no lyrics for the current track" (no .lrc found, unreadable, empty once parsed,
+    // and nothing embedded) -- re-resolved by the collector below whenever the playing track's id
+    // changes or a new lyrics folder is granted.
     private val _lyrics = MutableStateFlow<LyricsResult?>(null)
     val lyrics: StateFlow<LyricsResult?> = _lyrics.asStateFlow()
 
@@ -30,21 +32,27 @@ class LyricsState(
     private val _lyricsTreeUri = MutableStateFlow<Uri?>(null)
     val lyricsTreeUri: StateFlow<Uri?> = _lyricsTreeUri.asStateFlow()
 
+    // Bumped when a folder grant should make the current track's lookup run again.
+    private val refreshRequests = MutableStateFlow(0L)
+    private val writer = SerialWriter(scope)
+    private var folderChanged = false
+
     init {
         observeCurrentTrack()
     }
 
     // Re-resolves lyrics only when the playing track's id actually changes (not on every
     // currentTrack update -- e.g. restoreLastPlayedTrackIfNeeded/richer-metadata swaps can set
-    // the same track object again). collectLatest cancels any in-flight lookup for a track the
-    // user has already skipped past, so a slow lrc read never lands after the track has moved on.
+    // the same track object again), or on a refresh request. Both go through the one collectLatest,
+    // which cancels any in-flight lookup the moment a newer one starts, so a slow lookup for a track
+    // the user has already skipped past can never land after the track has moved on.
     private fun observeCurrentTrack() {
         scope.launch {
-            currentTrack
-                .map { it?.id }
-                .distinctUntilChanged()
-                .collectLatest {
-                    _lyrics.value = null
+            var shownTrackId: Long? = null
+            combine(currentTrack.map { it?.id }.distinctUntilChanged(), refreshRequests) { id, _ -> id }
+                .collectLatest { id ->
+                    if (id != shownTrackId) _lyrics.value = null
+                    shownTrackId = id
                     val track = currentTrack.value
                     _lyrics.value = if (track != null) repository.lyrics.fetchLyrics(track) else null
                 }
@@ -52,24 +60,22 @@ class LyricsState(
     }
 
     suspend fun loadPersisted() {
-        _lyricsTreeUri.value = repository.lyrics.loadLyricsTreeUri()
+        val stored = repository.lyrics.loadLyricsTreeUri()
+        if (!folderChanged) _lyricsTreeUri.value = stored
     }
 
-    /**
-     * Called once the SAF folder picker (AppLaunchers) returns a tree Uri and has already taken the
-     * persistable permission grant on it (that call needs the Activity, so it can't happen here).
-     * Re-resolves lyrics for whatever's currently playing immediately after, so a track that just
-     * failed to find its .lrc via the other fallbacks gets a fresh chance without waiting for the
-     * user to skip to another track first.
-     */
+    /** Re-resolves the current track after its tags or sibling lyrics may have changed. */
+    fun refresh() {
+        refreshRequests.value++
+    }
+
+    /** Stores a granted lyrics folder in selection order, then refreshes the current lookup. */
     fun setLyricsTreeUri(uri: Uri) {
+        folderChanged = true
         _lyricsTreeUri.value = uri
-        scope.launch {
+        writer.write {
             repository.lyrics.saveLyricsTreeUri(uri)
-            val track = currentTrack.value
-            if (track != null) {
-                _lyrics.value = repository.lyrics.fetchLyrics(track)
-            }
+            refresh()
         }
     }
 }

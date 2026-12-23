@@ -11,35 +11,51 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.vui.vaporwave.model.AudioTrack
+import com.vui.vaporwave.model.sortedByName
 import com.vui.vaporwave.ui.components.OptionMenuButton
 import com.vui.vaporwave.ui.screens.library.ShuffleDiceButton
+import com.vui.vaporwave.ui.screens.library.discThenTrackOrder
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
-enum class SearchSortOption(val label: String, val icon: ImageVector) {
+enum class SearchSortOption(
+    val label: String,
+    val icon: ImageVector,
+) {
     TRACK_NAME("Track Name", Icons.Default.MusicNote),
     ARTIST("Artist", Icons.Default.Person),
-    ALBUM("Album", Icons.Default.Album)
+    ALBUM("Album", Icons.Default.Album),
 }
 
-enum class SearchSortDirection(val label: String, val icon: ImageVector) {
+enum class SearchSortDirection(
+    val label: String,
+    val icon: ImageVector,
+) {
     ASCENDING("Ascending", Icons.Default.ArrowUpward),
-    DESCENDING("Descending", Icons.Default.ArrowDownward)
+    DESCENDING("Descending", Icons.Default.ArrowDownward),
 }
 
 internal fun sortSearchResults(
     tracks: List<AudioTrack>,
     sortOption: SearchSortOption,
-    sortDirection: SearchSortDirection
+    sortDirection: SearchSortDirection,
 ): List<AudioTrack> {
-    val sorted = when (sortOption) {
-        SearchSortOption.TRACK_NAME -> tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-        SearchSortOption.ARTIST -> tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.artist })
-        SearchSortOption.ALBUM -> tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.album })
-    }
+    val sorted =
+        when (sortOption) {
+            SearchSortOption.TRACK_NAME -> tracks.sortedByName { it.title }
+
+            // Ties keep a useful order (the sorts are stable): an artist's songs by title,
+            // an album's by disc and track.
+            SearchSortOption.ARTIST -> tracks.sortedByName { it.title }.sortedByName { it.artist }
+
+            SearchSortOption.ALBUM -> tracks.sortedWith(discThenTrackOrder).sortedByName { it.album }
+        }
     return if (sortDirection == SearchSortDirection.DESCENDING) sorted.asReversed() else sorted
 }
 
@@ -47,34 +63,35 @@ internal fun sortSearchResults(
 @Composable
 internal fun SearchToolbar(
     sortOption: SearchSortOption,
-    onSortOptionSelected: (SearchSortOption) -> Unit,
+    onSortOptionSelect: (SearchSortOption) -> Unit,
     sortDirection: SearchSortDirection,
-    onSortDirectionSelected: (SearchSortDirection) -> Unit,
+    onSortDirectionSelect: (SearchSortDirection) -> Unit,
     onShuffleClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OptionMenuButton(
                 selected = sortOption,
-                options = SearchSortOption.entries,
+                options = remember(SearchSortOption.entries) { (SearchSortOption.entries).toImmutableList() },
                 label = { it.label },
                 icon = { it.icon },
-                onSelected = onSortOptionSelected
+                onSelect = onSortOptionSelect,
             )
 
             OptionMenuButton(
                 selected = sortDirection,
-                options = SearchSortDirection.entries,
+                options = remember(SearchSortDirection.entries) { (SearchSortDirection.entries).toImmutableList() },
                 label = { it.label },
                 icon = { it.icon },
-                onSelected = onSortDirectionSelected
+                onSelect = onSortDirectionSelect,
             )
         }
 

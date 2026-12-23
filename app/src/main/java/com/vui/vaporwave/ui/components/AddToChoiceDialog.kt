@@ -42,6 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +53,12 @@ import androidx.compose.ui.window.DialogProperties
 import com.vui.vaporwave.model.AudioTrack
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private const val CHOICE_CLOSE_DELAY_MS = 160L
+private const val CHOICE_ENTER_MS = 160
+private const val CHOICE_EXIT_MS = 140
+private const val CHOICE_ENTER_SCALE = 0.8f
+private const val CHOICE_EXIT_SCALE = 0.9f
 
 /**
  * A small card asking whether to add [track] to a playlist or to the queue. Pops in (fade plus a
@@ -60,17 +69,22 @@ fun AddToChoiceDialog(
     track: AudioTrack,
     onAddToPlaylist: () -> Unit,
     onAddToQueue: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var visible by remember { mutableStateOf(false) }
+    var isClosing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { visible = true }
 
-    // Plays the exit animation, then does whatever was chosen and closes.
+    // Plays the exit animation, then does whatever was chosen and closes. Only the first choice
+    // counts: a second tap during the animation must not run its action again.
     fun closeThen(action: () -> Unit) {
+        if (isClosing) return
+        isClosing = true
         scope.launch {
             visible = false
-            delay(160)
+            delay(CHOICE_CLOSE_DELAY_MS)
             action()
             onDismiss()
         }
@@ -78,82 +92,116 @@ fun AddToChoiceDialog(
 
     Dialog(
         onDismissRequest = { closeThen {} },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { closeThen {} },
-            contentAlignment = Alignment.Center
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { closeThen {} },
+            contentAlignment = Alignment.Center,
         ) {
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(tween(160)) + scaleIn(
-                    initialScale = 0.8f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-                ),
-                exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.9f, animationSpec = tween(140))
+                enter =
+                    fadeIn(tween(CHOICE_ENTER_MS)) +
+                        scaleIn(
+                            initialScale = CHOICE_ENTER_SCALE,
+                            animationSpec =
+                                spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                        ),
+                exit =
+                    fadeOut(tween(CHOICE_EXIT_MS)) +
+                        scaleOut(targetScale = CHOICE_EXIT_SCALE, animationSpec = tween(CHOICE_EXIT_MS)),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    tonalElevation = 6.dp,
-                    shadowElevation = 12.dp,
-                    modifier = Modifier
-                        .padding(32.dp)
-                        .widthIn(max = 320.dp)
-                        // Swallows taps on the card itself so only taps *outside* it dismiss.
-                        .pointerInput(Unit) { detectTapGestures { } }
-                ) {
-                    Column(modifier = Modifier.padding(vertical = 16.dp)) {
-                        Text(
-                            text = "Add to\u2026",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 24.dp)
-                        )
-                        Text(
-                            text = track.title,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp)
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        ChoiceRow(
-                            icon = Icons.AutoMirrored.Filled.PlaylistAdd,
-                            label = "Playlist",
-                            onClick = { closeThen(onAddToPlaylist) }
-                        )
-                        ChoiceRow(
-                            icon = Icons.AutoMirrored.Filled.QueueMusic,
-                            label = "Queue",
-                            onClick = { closeThen(onAddToQueue) }
-                        )
-                    }
-                }
+                AddToChoiceCard(
+                    track,
+                    onAddToPlaylist = { closeThen(onAddToPlaylist) },
+                    onAddToQueue = { closeThen(onAddToQueue) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ChoiceRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun ChoiceRow(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp),
+        )
         Spacer(modifier = Modifier.width(16.dp))
         Text(text = label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun AddToChoiceCard(
+    track: AudioTrack,
+    onAddToPlaylist: () -> Unit,
+    onAddToQueue: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 6.dp,
+        shadowElevation = 12.dp,
+        modifier =
+            Modifier
+                .padding(32.dp)
+                .widthIn(max = 320.dp)
+                // Swallows taps on the card itself so only taps *outside* it dismiss.
+                .pointerInput(Unit) { detectTapGestures { } }
+                .semantics { paneTitle = "Add ${track.title} to a playlist or the queue" },
+    ) {
+        Column(modifier = Modifier.padding(vertical = 16.dp)) {
+            Text(
+                text = "Add to\u2026",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            Text(
+                text = track.title,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            ChoiceRow(
+                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                label = "Playlist",
+                onClick = onAddToPlaylist,
+            )
+            ChoiceRow(
+                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                label = "Queue",
+                onClick = onAddToQueue,
+            )
+        }
     }
 }

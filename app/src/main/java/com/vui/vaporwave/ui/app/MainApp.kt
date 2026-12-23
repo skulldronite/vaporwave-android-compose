@@ -1,10 +1,8 @@
 package com.vui.vaporwave.ui.app
 
-import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +16,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vui.vaporwave.ui.AppDestination
 import com.vui.vaporwave.ui.MusicViewModel
+import com.vui.vaporwave.ui.state.MetadataEditing
+import com.vui.vaporwave.ui.state.NavigationState
+import com.vui.vaporwave.ui.state.ThemeSettings
 
 /**
  * The app once the splash is done: the shared state holders, the Scaffold (top bar, mini player,
@@ -28,52 +29,64 @@ import com.vui.vaporwave.ui.MusicViewModel
 @Composable
 fun MainApp(
     viewModel: MusicViewModel,
-    takePersistableReadPermission: (Uri) -> Unit,
-    onOpenSystemEqualizer: () -> Unit
+    onOpenSystemEqualizer: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val launchers = rememberAppLaunchers(viewModel, takePersistableReadPermission)
-    val reachability = rememberReachabilityState()
-    val sheet = rememberSheetController(viewModel)
-    val handoff = remember { NowPlayingHandoff() }
-    var showColourPicker by remember { mutableStateOf(false) }
-
-    // Bumped (any distinct value) by the "jump to Tracks" back handler -- see LibraryScreen's
-    // scrollToTracksSignal param for why this needs to be its own one-shot signal rather than just
-    // pushing currentLibraryTab to TRACKS directly.
-    var tracksJumpSignal by remember { mutableIntStateOf(0) }
-
-    // Hoisted up here (rather than rememberLazyListState() inside TracksList itself) because
-    // LibraryScreen is NOT among the destinations kept warm off-screen -- unlike
-    // Files/Effects/Settings, it's fully disposed and recomposed from scratch by the destination
-    // AnimatedContent whenever the user navigates to FX Studio/Files/Settings and back. A list
-    // state owned inside TracksList's own composition would have nothing to restore from on that
-    // recreation and silently reset to the top every time.
-    val tracksListState = rememberLazyListState()
-
-    HandoffEffects(viewModel, handoff)
-    AppBackHandlers(viewModel, handoff, onJumpToTracks = { tracksJumpSignal++ })
-    ArtworkColorsNoteEffect(viewModel)
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .onSizeChanged { sheet.containerHeightPx = it.height.toFloat() }
-    ) {
-        AppScaffold(
-            viewModel = viewModel,
-            reachability = reachability,
-            sheet = sheet,
-            launchers = launchers,
-            tracksListState = tracksListState,
-            tracksJumpSignal = tracksJumpSignal,
-            onOpenSystemEqualizer = onOpenSystemEqualizer,
-            onOpenColourPicker = { showColourPicker = true }
+    val state =
+        rememberMainAppState(
+            viewModel.playback,
+            viewModel.metadata,
+            viewModel.lyricsState,
+            viewModel.navigation,
+            viewModel::loadTracks,
+            viewModel::openAndPlayUri,
         )
-        AppDialogs(viewModel, showColourPicker, onDismissColourPicker = { showColourPicker = false })
-        SearchOverlay(viewModel, handoff, sheet)
-        LibraryDetailOverlay(viewModel, sheet)
-        TrackInfoOverlays(viewModel)
-        NowPlayingHost(viewModel, sheet, reachability, handoff)
+    MainAppEffects(viewModel.navigation, viewModel.metadata, viewModel.theme, state)
+    Box(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .onSizeChanged { state.sheet.containerHeightPx = it.height.toFloat() },
+    ) {
+        MainAppPages(
+            viewModel.playback,
+            viewModel.navigation,
+            viewModel.userData,
+            viewModel.library,
+            viewModel.theme,
+            viewModel.lyricsState,
+            viewModel.effects,
+            viewModel.playbackQueue,
+            viewModel.transport,
+            viewModel::loadTracks,
+            viewModel::openAndPlayUri,
+            state,
+            onOpenSystemEqualizer,
+        )
+        AppDialogs(
+            viewModel.theme,
+            viewModel.userData,
+            viewModel.library,
+            state.showColourPicker,
+            onDismissColourPicker = { state.showColourPicker = false },
+        )
+        MainAppOverlays(
+            viewModel.playback,
+            viewModel.navigation,
+            viewModel.userData,
+            viewModel.library,
+            viewModel.theme,
+            viewModel.lyricsState,
+            viewModel.effects,
+            viewModel.playbackQueue,
+            viewModel.transport,
+            viewModel.metadata,
+            viewModel::fetchExtendedMetadata,
+            viewModel::deleteTrack,
+            state.sheet,
+            state.reachability,
+            state.handoff,
+        )
     }
 }
 
@@ -82,19 +95,34 @@ fun MainApp(
  * while a custom theme colour is active alongside Album Art Colors.
  */
 @Composable
-private fun ArtworkColorsNoteEffect(viewModel: MusicViewModel) {
-    val destination by viewModel.navigation.currentDestination.collectAsStateWithLifecycle()
-    val useArtworkColors by viewModel.theme.useArtworkColors.collectAsStateWithLifecycle()
-    val useVaporwaveTheme by viewModel.theme.useVaporwaveTheme.collectAsStateWithLifecycle()
-    val useMaterialYou by viewModel.theme.useMaterialYou.collectAsStateWithLifecycle()
-    val customTheme by viewModel.theme.customTheme.collectAsStateWithLifecycle()
-    val customColorActive = useArtworkColors && !useVaporwaveTheme &&
-        !(useMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) &&
-        (customTheme.lightColor != null || customTheme.darkColor != null)
+private fun ArtworkColorsNoteEffect(
+    theme: ThemeSettings,
+    navigation: NavigationState,
+) {
+    val destination by navigation.currentDestination.collectAsStateWithLifecycle()
+    val choices by theme.choices.collectAsStateWithLifecycle()
+    val customColorActive = choices.customColourOverriddenByArtwork(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
     LaunchedEffect(customColorActive, destination) {
-        viewModel.theme.updateArtworkColorsNote(
+        theme.updateArtworkColorsNote(
             active = customColorActive,
-            onSettings = destination == AppDestination.SETTINGS
+            onSettings = destination == AppDestination.SETTINGS,
         )
     }
+}
+
+@Composable
+private fun MainAppEffects(
+    navigation: NavigationState,
+    metadata: MetadataEditing,
+    theme: ThemeSettings,
+    state: MainAppState,
+) {
+    HandoffEffects(navigation, state.handoff)
+    AppBackHandlers(
+        navigation,
+        metadata,
+        state.handoff,
+        onJumpToTracks = { state.tracksJumpSignal++ },
+    )
+    ArtworkColorsNoteEffect(theme, navigation)
 }

@@ -7,6 +7,11 @@ package com.vui.vaporwave.model
  * there's nothing to seek to when a line has no timestamp.
  */
 sealed interface LyricsResult {
-    data class Synced(val lines: List<LyricLine>) : LyricsResult
-    data class Plain(val text: String) : LyricsResult
+    data class Synced(
+        val lines: List<LyricLine>,
+    ) : LyricsResult
+
+    data class Plain(
+        val text: String,
+    ) : LyricsResult
 }

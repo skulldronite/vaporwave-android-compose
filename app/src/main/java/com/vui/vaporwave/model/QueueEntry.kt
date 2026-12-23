@@ -21,5 +21,5 @@ data class QueueEntry(
     val track: AudioTrack,
     val isCurrent: Boolean,
     /** True when it was put here through "Add to Queue" rather than being part of the original list. */
-    val isUserQueued: Boolean
+    val isUserQueued: Boolean,
 )

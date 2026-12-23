@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,22 +20,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.size.Size
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.ui.SpotlightCategory
+import com.vui.vaporwave.ui.components.rememberArtworkRequest
+
+// A portrait tile is about a third of the screen wide; artwork is decoded at this size.
+private val TILE_ARTWORK_SIZE = 120.dp
 
 /**
  * Three at-a-glance category tiles above the playlist list: Recently Added, Most Played and
@@ -50,33 +49,33 @@ internal fun SpotlightRow(
     recentlyPlayedTrack: AudioTrack?,
     onCategoryClick: (SpotlightCategory) -> Unit,
     modifier: Modifier = Modifier,
-    tileSize: Dp? = null
+    tileSize: Dp? = null,
 ) {
     // Portrait: three equal-width squares filling the row. Landscape ([tileSize] set): equal
     // thirds of the very wide screen would be too tall to fit, so the caller passes the largest
     // square that still fits on screen with its labels, spread evenly across the row.
     Row(
         modifier = modifier,
-        horizontalArrangement = if (tileSize != null) Arrangement.SpaceEvenly else Arrangement.spacedBy(10.dp)
+        horizontalArrangement = if (tileSize != null) Arrangement.SpaceEvenly else Arrangement.spacedBy(10.dp),
     ) {
         val tileModifier = if (tileSize != null) Modifier.width(tileSize) else Modifier.weight(1f)
         SpotlightTile(
             label = SpotlightCategory.RECENTLY_ADDED.label,
             track = recentlyAddedTrack,
             onClick = { onCategoryClick(SpotlightCategory.RECENTLY_ADDED) },
-            modifier = tileModifier
+            modifier = tileModifier,
         )
         SpotlightTile(
             label = SpotlightCategory.MOST_PLAYED.label,
             track = mostPlayedTrack,
             onClick = { onCategoryClick(SpotlightCategory.MOST_PLAYED) },
-            modifier = tileModifier
+            modifier = tileModifier,
         )
         SpotlightTile(
             label = SpotlightCategory.RECENTLY_PLAYED.label,
             track = recentlyPlayedTrack,
             onClick = { onCategoryClick(SpotlightCategory.RECENTLY_PLAYED) },
-            modifier = tileModifier
+            modifier = tileModifier,
         )
     }
 }
@@ -86,36 +85,33 @@ private fun SpotlightTile(
     label: String,
     track: AudioTrack?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = Icons.Default.MusicNote,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.size(28.dp)
-            )
-            if (track?.artworkUri != null) {
-                val context = LocalContext.current
+            val artworkUri = track?.artworkUri
+            if (artworkUri != null) {
                 AsyncImage(
-                    model = remember(track.artworkUri) {
-                        ImageRequest.Builder(context)
-                            .data(track.artworkUri)
-                            .size(Size(200, 200))
-                            .build()
-                    },
+                    model = rememberArtworkRequest(artworkUri, TILE_ARTWORK_SIZE),
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(28.dp),
                 )
             }
         }
@@ -125,43 +121,15 @@ private fun SpotlightTile(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = track?.title ?: "No data yet",
             style = MaterialTheme.typography.labelSmall,
             color = if (track != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-internal fun EmptyLibrarySection(
-    icon: ImageVector,
-    message: String,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.size(64.dp)
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = message,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
     }
 }

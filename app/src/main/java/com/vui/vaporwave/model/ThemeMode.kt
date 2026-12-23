@@ -4,5 +4,5 @@ package com.vui.vaporwave.model
 enum class ThemeMode {
     SYSTEM,
     LIGHT,
-    DARK
+    DARK,
 }

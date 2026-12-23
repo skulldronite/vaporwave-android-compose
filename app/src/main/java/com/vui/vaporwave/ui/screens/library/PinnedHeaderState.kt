@@ -11,14 +11,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+
+private const val HEADER_FADE_DURATION_MS = 250
+
+// Float slide distances can stop a fraction of a pixel short of the header's height.
+private const val SLIDE_ROUNDING_PX = 0.5f
 
 /**
  * Pressing the A-Z strip jumps the list, which would normally scroll the header away under the
@@ -33,22 +41,23 @@ import kotlin.math.roundToInt
 internal class PinnedHeaderState(
     private val listState: LazyListState,
     val headerTopGapPx: Float,
-    private val headerHeightPx: () -> Int
+    private val headerHeightPx: () -> Int,
 ) {
     var pinnedOffsetPx by mutableStateOf<Int?>(null)
-        private set
+        internal set
     var isAlphabetTouched by mutableStateOf(false)
-        private set
+        internal set
 
     /** How much of the pinned header has been scrolled away since letting go (px). */
     var pinnedCollapsePx by mutableFloatStateOf(0f)
-        private set
-    private var pinnedListLeftTop by mutableStateOf(false)
+        internal set
+    internal var pinnedListLeftTop by mutableStateOf(false)
 
     /** Height (px) of the pinned copy that is still showing; 0 when nothing is pinned. */
     val pinnedVisiblePx: Int
-        get() = pinnedOffsetPx
-            ?.let { (headerTopGapPx + headerHeightPx() - it - pinnedCollapsePx).roundToInt().coerceAtLeast(0) } ?: 0
+        get() =
+            pinnedOffsetPx
+                ?.let { (headerTopGapPx + headerHeightPx() - it - pinnedCollapsePx).roundToInt().coerceAtLeast(0) } ?: 0
 
     /** Called as the A-Z strip is touched / released; pins the header if it is still at the top. */
     fun onAlphabetActiveChange(touched: Boolean) {
@@ -81,20 +90,16 @@ internal class PinnedHeaderState(
                 val gap = (headerTopGapPx + headerHeightPx() - pinned - pinnedCollapsePx).roundToInt()
                 val equivalentOffset = listState.firstVisibleItemScrollOffset - gap
                 if (equivalentOffset >= 0) {
-                    pinnedOffsetPx = null
-                    pinnedCollapsePx = 0f
-                    pinnedListLeftTop = false
+                    unpin()
                     listState.requestScrollToItem(0, equivalentOffset)
                 } else {
                     // Flung all the way to the top in one go, so the real header is already fully in
                     // view beneath the copy and can't be lined up -- fade the copy out instead.
                     val target = headerTopGapPx + headerHeightPx() - pinned
-                    animate(pinnedCollapsePx, target, animationSpec = tween(250)) { value, _ ->
+                    animate(pinnedCollapsePx, target, animationSpec = tween(HEADER_FADE_DURATION_MS)) { value, _ ->
                         pinnedCollapsePx = value
                     }
-                    pinnedOffsetPx = null
-                    pinnedCollapsePx = 0f
-                    pinnedListLeftTop = false
+                    unpin()
                 }
             }
         }
@@ -108,47 +113,107 @@ internal class PinnedHeaderState(
      */
     val nestedScrollConnection: NestedScrollConnection =
         object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val pinned = pinnedOffsetPx ?: return Offset.Zero
-                if (isAlphabetTouched) return Offset.Zero
-                if (available.y > 0f) {
-                    // Scrolling up (a hard fling in particular) can carry the list straight past
-                    // the point where the real header starts to appear, leaving both headers on
-                    // screen with no way to line them up. So when this movement would cross that
-                    // point, do the swap right here instead: move only as far as the threshold,
-                    // swap the pinned copy for the real header at that exact spot, and apply what
-                    // is left of the movement to the now-normal list. The threshold is when the
-                    // first row's top reaches the list's content start (header just below it).
-                    val firstRow = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }
-                        ?: return Offset.Zero
-                    val toThreshold = -firstRow.offset.toFloat()
-                    if (toThreshold < 0f || available.y <= toThreshold) return Offset.Zero
-                    val leftover = available.y - toThreshold
-                    // Scroll position that leaves the real header exactly where the pinned copy is.
-                    val offsetAtSwap = pinned + pinnedCollapsePx
-                    pinnedOffsetPx = null
-                    pinnedCollapsePx = 0f
-                    pinnedListLeftTop = false
-                    listState.requestScrollToItem(0, (offsetAtSwap - leftover).coerceAtLeast(0f).roundToInt())
-                    return Offset(0f, available.y)
+            override fun onPreScroll(
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                val pinned = pinnedOffsetPx?.takeUnless { isAlphabetTouched }
+                return when {
+                    pinned == null -> Offset.Zero
+                    available.y > 0f -> swapIfRealHeaderReached(pinned, available.y)
+                    available.y < 0f -> slideAway(pinned, -available.y)
+                    else -> Offset.Zero
                 }
-                if (available.y >= 0f) return Offset.Zero
-                val remaining = headerTopGapPx + headerHeightPx() - pinned - pinnedCollapsePx
-                val slide = minOf(-available.y, remaining.coerceAtLeast(0f))
-                pinnedCollapsePx += slide
-                if (pinnedCollapsePx >= headerTopGapPx + headerHeightPx() - pinned - 0.5f) {
-                    pinnedOffsetPx = null
-                    pinnedCollapsePx = 0f
-                }
-                return Offset(0f, -slide)
             }
         }
+
+    // Scrolling up (a hard fling in particular) can carry the list straight past the point where the real header
+    // starts to appear, leaving both headers on screen with no way to line them up. So when this movement would
+    // cross that point, do the swap right here instead: move only as far as the threshold, swap the pinned copy for
+    // the real header at that exact spot, and apply what is left of the movement to the now-normal list. The
+    // threshold is when the first row's top reaches the list's content start (header just below it).
+    private fun swapIfRealHeaderReached(
+        pinned: Int,
+        deltaY: Float,
+    ): Offset {
+        val firstRow = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }
+        val toThreshold = firstRow?.let { -it.offset.toFloat() }
+        return if (toThreshold == null || toThreshold < 0f || deltaY <= toThreshold) {
+            Offset.Zero
+        } else {
+            val leftover = deltaY - toThreshold
+            // Scroll position that leaves the real header exactly where the pinned copy is.
+            val offsetAtSwap = pinned + pinnedCollapsePx
+            unpin()
+            listState.requestScrollToItem(0, (offsetAtSwap - leftover).coerceAtLeast(0f).roundToInt())
+            Offset(0f, deltaY)
+        }
+    }
+
+    private fun slideAway(
+        pinned: Int,
+        distance: Float,
+    ): Offset {
+        val total = headerTopGapPx + headerHeightPx() - pinned
+        val slide = minOf(distance, (total - pinnedCollapsePx).coerceAtLeast(0f))
+        pinnedCollapsePx += slide
+        if (pinnedCollapsePx >= total - SLIDE_ROUNDING_PX) {
+            pinnedOffsetPx = null
+            pinnedCollapsePx = 0f
+        }
+        return Offset(0f, -slide)
+    }
+
+    private fun unpin() {
+        pinnedOffsetPx = null
+        pinnedCollapsePx = 0f
+        pinnedListLeftTop = false
+    }
 }
 
+/**
+ * The list's top content padding, which the pinned copy of the header has to reproduce to sit where the real one did.
+ */
+internal val DETAIL_LIST_TOP_PADDING = 4.dp
+
+/**
+ * Leaves [px] of space above the content, read while laying out rather than while composing, so a
+ * value that changes on every scroll frame (the pinned header collapsing) re-measures this one
+ * layout instead of recomposing everything below it.
+ */
+internal fun Modifier.topInset(px: () -> Int): Modifier =
+    layout { measurable, constraints ->
+        val top = px().coerceIn(0, constraints.maxHeight)
+        val placeable =
+            measurable.measure(
+                constraints.copy(
+                    minHeight = (constraints.minHeight - top).coerceAtLeast(0),
+                    maxHeight =
+                        constraints.maxHeight - top,
+                ),
+            )
+        layout(placeable.width, placeable.height + top) { placeable.placeRelative(0, top) }
+    }
+
+/** Fixes the height to [px], read while laying out (see [topInset]). */
+internal fun Modifier.heightFromState(px: () -> Int): Modifier =
+    layout { measurable, constraints ->
+        val height = px().coerceIn(0, constraints.maxHeight)
+        val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(placeable.width, height) { placeable.placeRelative(0, 0) }
+    }
+
 @Composable
-internal fun rememberPinnedHeaderState(listState: LazyListState, headerHeightPx: () -> Int): PinnedHeaderState {
-    val headerTopGapPx = with(LocalDensity.current) { 4.dp.toPx() }
-    val state = remember(listState, headerTopGapPx) { PinnedHeaderState(listState, headerTopGapPx, headerHeightPx) }
+internal fun rememberPinnedHeaderState(
+    listState: LazyListState,
+    headerHeightPx: () -> Int,
+): PinnedHeaderState {
+    val headerTopGapPx = with(LocalDensity.current) { DETAIL_LIST_TOP_PADDING.toPx() }
+    val currentHeight by rememberUpdatedState(headerHeightPx)
+    val state =
+        remember(listState, headerTopGapPx) {
+            PinnedHeaderState(listState, headerTopGapPx) { currentHeight() }
+        }
     LaunchedEffect(state) { state.trackListPosition() }
     return state
 }

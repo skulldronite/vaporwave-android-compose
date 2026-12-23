@@ -12,5 +12,7 @@ data class ExtendedTrackMetadata(
     val filePath: String? = null,
     val albumArtist: String? = null,
     /** 0 when unknown -- the eager library scan never populates AudioTrack.bitrateKbps either. */
-    val bitrateKbps: Int = 0
+    val bitrateKbps: Int = 0,
+    /** In hertz; 0 when unknown -- the eager library scan never reads it either. */
+    val sampleRateHz: Int = 0,
 )
