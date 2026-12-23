@@ -1,6 +1,8 @@
 package com.vui.vaporwave.model
 
 import android.net.Uri
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import java.util.Locale
 
 private const val COVER_ORDER_MULTIPLIER = -7046029254386353131L
@@ -44,7 +46,7 @@ fun AudioTrack.isInGenre(genre: String): Boolean {
 /** The tracks of one genre, all its spellings merged, and the spelling shown for it. */
 class GenreGroup(
     val name: String,
-    val tracks: List<AudioTrack>,
+    val tracks: ImmutableList<AudioTrack>,
 )
 
 /**
@@ -62,7 +64,9 @@ fun groupGenres(tracks: List<AudioTrack>): List<GenreGroup> {
             spellings.getOrPut(key) { mutableListOf() }.add(genre)
         }
     }
-    return byKey.map { (key, genreTracks) -> GenreGroup(mostCommonSpelling(spellings.getValue(key)), genreTracks) }
+    return byKey.map { (key, genreTracks) ->
+        GenreGroup(mostCommonSpelling(spellings.getValue(key)), genreTracks.toImmutableList())
+    }
 }
 
 /**

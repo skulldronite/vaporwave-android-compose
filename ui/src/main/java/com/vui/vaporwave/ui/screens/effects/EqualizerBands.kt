@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.vui.vaporwave.mediaAccess
 import com.vui.vaporwave.ui.playback.approxEquals
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -39,7 +41,7 @@ internal data class EqualizerBandInfo(
     val bandCount: Int,
     val minGainDb: Float,
     val maxGainDb: Float,
-    val centerFreqsHz: List<Int>,
+    val centerFreqsHz: ImmutableList<Int>,
 )
 
 /** Whether the device's equalizer has been queried yet, and what it offers. */
@@ -102,7 +104,10 @@ private fun readCapabilities(session: Int): EqualizerBandInfo? {
                 bandCount = bands.toInt(),
                 minGainDb = range[0] / MILLIBELS_PER_DECIBEL.toFloat(),
                 maxGainDb = range[1] / MILLIBELS_PER_DECIBEL.toFloat(),
-                centerFreqsHz = (0 until bands).map { probe.getCenterFreq(it.toShort()) / FREQUENCY_SCALE },
+                centerFreqsHz =
+                    (0 until bands)
+                        .map { probe.getCenterFreq(it.toShort()) / FREQUENCY_SCALE }
+                        .toImmutableList(),
             )
         }.getOrNull()
     } finally {

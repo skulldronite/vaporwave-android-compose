@@ -137,7 +137,7 @@ subprojects {
     }
 }
 
-// Compose stability is locked: an unstable class, an unstable input or a restartable composable that cannot be skipped
+// Compose stability is locked: an unstable or uncertain class, an unstable input or a restartable composable that cannot be skipped
 // fails the build. The reports come from the release compile only, because the other variants would overwrite them.
 subprojects {
     pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") {
@@ -146,7 +146,7 @@ subprojects {
         val checkComposeStability =
             tasks.register("checkComposeStability") {
                 group = "verification"
-                description = "Fails if the Compose compiler found anything unstable or unskippable."
+                description = "Fails if the Compose compiler found anything unstable, uncertain or unskippable."
                 dependsOn("compileReleaseKotlin")
                 inputs.dir(reports)
                 doLast {
@@ -155,7 +155,10 @@ subprojects {
                     val composables = directory.resolve("$moduleName-composables.txt")
                     check(classes.isFile && composables.isFile) { "No Compose reports in $directory" }
                     val problems = mutableListOf<String>()
-                    problems += classes.readLines().filter { it.startsWith("unstable class ") }
+                    problems +=
+                        classes.readLines().filter {
+                            it.startsWith("unstable class ") || it.startsWith("runtime class ")
+                        }
                     var function = ""
                     composables.forEachLine { line ->
                         if ("fun " in line) function = line.substringAfter("fun ").substringBefore('(')

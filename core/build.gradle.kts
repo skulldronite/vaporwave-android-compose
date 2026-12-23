@@ -73,6 +73,7 @@ dependencies {
     implementation(libs.androidx.annotation.experimental)
     implementation(libs.androidx.compose.runtime.annotation)
     implementation(libs.androidx.core)
+    implementation(libs.kotlinx.collections.immutable)
     api(libs.androidx.lifecycle.viewmodel)
     api(libs.androidx.media3.common)
     api(libs.androidx.media3.session)

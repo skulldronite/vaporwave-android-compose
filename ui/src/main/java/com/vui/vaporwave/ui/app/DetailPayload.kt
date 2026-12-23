@@ -34,6 +34,9 @@ import com.vui.vaporwave.ui.state.LibraryState
 import com.vui.vaporwave.ui.state.MetadataEditing
 import com.vui.vaporwave.ui.state.NavigationState
 import com.vui.vaporwave.ui.state.UserData
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 internal fun albumPayload(
     detail: LibraryDetail.Album,
@@ -46,13 +49,18 @@ internal fun albumPayload(
     return DetailPayload(
         title = detail.name,
         subtitle = "${songCountLabel(albumTracks.size)} • ${formatDuration(albumTracks.sumOf { it.durationMs })}",
-        tracks = albumTracks,
+        tracks = albumTracks.toImmutableList(),
         showToolbar = true,
         heroArtwork = HeroArtwork(artworkUri, Icons.Default.Album),
         // Every row would otherwise repeat the artwork already shown in the hero image above the list.
         showTrackArtwork = false,
         // NAME first so it's the default (DetailTrackList starts on availableSortOptions.first()).
-        availableSortOptions = listOf(LibrarySortOption.NAME, LibrarySortOption.SHORTEST, LibrarySortOption.LONGEST),
+        availableSortOptions =
+            persistentListOf(
+                LibrarySortOption.NAME,
+                LibrarySortOption.SHORTEST,
+                LibrarySortOption.LONGEST,
+            ),
         groupByDisc = true,
         splitInLandscape = true,
         onEditMetadata = {
@@ -61,7 +69,7 @@ internal fun albumPayload(
                     name = detail.name,
                     artist = albumTracks.firstOrNull()?.let { it.albumArtist.ifBlank { it.artist } } ?: "",
                     artworkUri = artworkUri,
-                    tracks = albumTracks,
+                    tracks = albumTracks.toImmutableList(),
                 ),
             )
         },
@@ -84,7 +92,7 @@ internal fun playlistPayload(
     return DetailPayload(
         title = playlist?.name ?: "Playlist",
         subtitle = "${songCountLabel(playlistTracks.size)} • ${formatDuration(playlistTracks.sumOf { it.durationMs })}",
-        tracks = playlistTracks,
+        tracks = playlistTracks.toImmutableList(),
         showToolbar = true,
         heroArtwork = HeroArtwork(artworkUri, Icons.AutoMirrored.Filled.QueueMusic),
         showTrackDuration = true,
@@ -104,7 +112,7 @@ internal fun genrePayload(
     return DetailPayload(
         title = detail.name,
         subtitle = "${songCountLabel(genreTracks.size)} • ${formatDuration(genreTracks.sumOf { it.durationMs })}",
-        tracks = genreTracks,
+        tracks = genreTracks.toImmutableList(),
         showToolbar = true,
         heroArtwork = HeroArtwork(artworkUri, Icons.Default.Category),
         splitInLandscape = true,
@@ -116,17 +124,17 @@ internal fun genrePayload(
 internal data class DetailPayload(
     val title: String,
     val subtitle: String,
-    val tracks: List<AudioTrack>,
+    val tracks: ImmutableList<AudioTrack>,
     val showToolbar: Boolean,
     val heroArtwork: HeroArtwork? = null,
     val showTrackArtwork: Boolean = true,
-    val availableSortOptions: List<LibrarySortOption> = DETAIL_SORT_OPTIONS,
+    val availableSortOptions: ImmutableList<LibrarySortOption> = DETAIL_SORT_OPTIONS,
     val groupByDisc: Boolean = false,
     val splitInLandscape: Boolean = false,
     val alphabetScrollbarOverLetters: Int? = null,
     val onEditMetadata: (() -> Unit)? = null,
     val onEditPlaylistArtwork: (() -> Unit)? = null,
     val onRemoveTrack: ((AudioTrack) -> Unit)? = null,
-    val topTracks: List<AudioTrack>? = null,
+    val topTracks: ImmutableList<AudioTrack>? = null,
     val showTrackDuration: Boolean = false,
 )

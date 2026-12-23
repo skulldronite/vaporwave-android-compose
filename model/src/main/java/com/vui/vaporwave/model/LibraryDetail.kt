@@ -3,6 +3,7 @@ package com.vui.vaporwave.model
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import com.vui.vaporwave.model.AudioTrack
+import kotlinx.collections.immutable.ImmutableList
 
 /** The three at-a-glance categories shown above the playlist list. */
 enum class SpotlightCategory(
@@ -19,6 +20,7 @@ enum class SpotlightCategory(
  * as a full-screen overlay -- covering the top bar and status bar too -- the same way the search
  * card does, rather than being confined to the library tab's own content area.
  */
+@Immutable
 sealed class LibraryDetail {
     /** [key] is [AudioTrack.albumKey]; it defaults to the name for callers that only know that. */
     data class Album(
@@ -48,6 +50,7 @@ sealed class LibraryDetail {
  * shared fields (title, album artist, genre, recording date, cover art) applied across every
  * track in it at once.
  */
+@Immutable
 sealed class MetadataEditTarget {
     data class Track(
         val track: AudioTrack,
@@ -58,6 +61,6 @@ sealed class MetadataEditTarget {
         val name: String,
         val artist: String,
         val artworkUri: Uri?,
-        val tracks: List<AudioTrack>,
+        val tracks: ImmutableList<AudioTrack>,
     ) : MetadataEditTarget()
 }

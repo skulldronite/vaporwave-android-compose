@@ -1,6 +1,9 @@
 package com.vui.vaporwave.model
 
+import androidx.compose.runtime.Immutable
+
 /** Progress of writing edited tags back to the audio files. */
+@Immutable
 sealed class MetadataSaveState {
     object Idle : MetadataSaveState()
 

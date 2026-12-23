@@ -131,9 +131,10 @@ internal fun SpotlightDetailPage(
             DetailPayload(
                 title = detail.category.label,
                 subtitle = songCountLabel(tracks.size),
-                tracks = tracks,
+                tracks = tracks.toImmutableList(),
                 showToolbar = false,
-                topTracks = if (detail.category == SpotlightCategory.MOST_PLAYED) tracks.take(2) else null,
+                topTracks =
+                    if (detail.category == SpotlightCategory.MOST_PLAYED) tracks.take(2).toImmutableList() else null,
             )
         }
     TrackListDetail(
@@ -187,7 +188,7 @@ private fun TrackListDetail(
     DetailTrackList(
         title = payload.title,
         subtitle = payload.subtitle,
-        tracks = remember(payload.tracks) { (payload.tracks).toImmutableList() },
+        tracks = payload.tracks,
         currentTrack = currentTrack,
         onBack = { navigation.overlays.closeLibraryDetail() },
         onTrackClick = { track, shownOrder -> playbackQueue.playTrack(track, shownOrder) },
@@ -195,10 +196,7 @@ private fun TrackListDetail(
         showToolbar = payload.showToolbar,
         heroArtwork = payload.heroArtwork,
         showTrackArtwork = payload.showTrackArtwork,
-        availableSortOptions =
-            remember(payload.availableSortOptions) {
-                (payload.availableSortOptions).toImmutableList()
-            },
+        availableSortOptions = payload.availableSortOptions,
         groupByDisc = payload.groupByDisc,
         splitInLandscape = payload.splitInLandscape,
         alphabetScrollbarOverLetters = payload.alphabetScrollbarOverLetters,
@@ -211,7 +209,7 @@ private fun TrackListDetail(
         onEditMetadata = payload.onEditMetadata,
         onEditPlaylistArtwork = payload.onEditPlaylistArtwork,
         onRemoveTrack = payload.onRemoveTrack,
-        topTracks = remember(payload.topTracks) { (payload.topTracks)?.toImmutableList() },
+        topTracks = payload.topTracks,
         showTrackDuration = payload.showTrackDuration,
         bottomContentPadding = bottomContentPadding,
         modifier = Modifier.windowInsetsPadding(detailPageInsets()),

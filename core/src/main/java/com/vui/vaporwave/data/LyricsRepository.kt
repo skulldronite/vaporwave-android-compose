@@ -11,6 +11,7 @@ import com.vui.vaporwave.data.lyrics.LrcParser
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.LyricLine
 import com.vui.vaporwave.model.LyricsResult
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -102,7 +103,7 @@ class LyricsRepository(
     ): LyricsResult? {
         val sidecar = fetchSyncedLyrics(uri)
         return if (sidecar != null) {
-            LyricsResult.Synced(sidecar)
+            LyricsResult.Synced(sidecar.toImmutableList())
         } else {
             files.readEmbedded(uri, track.formatBadge)?.let(::embeddedResult)
         }
@@ -111,7 +112,7 @@ class LyricsRepository(
     // Some taggers store a whole .lrc file in the lyrics field.
     private fun embeddedResult(embedded: String): LyricsResult {
         val synced = LrcParser.parse(embedded)
-        return if (synced.isNotEmpty()) LyricsResult.Synced(synced) else LyricsResult.Plain(embedded)
+        return if (synced.isNotEmpty()) LyricsResult.Synced(synced.toImmutableList()) else LyricsResult.Plain(embedded)
     }
 
     private suspend fun fetchSyncedLyrics(uri: Uri): List<LyricLine>? {

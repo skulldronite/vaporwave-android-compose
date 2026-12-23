@@ -39,7 +39,7 @@ fun DetailTrackList(
     // Artist/playlist/spotlight keep the original three; album detail overrides this to just
     // Shortest/Longest (see LibraryDetailPage), which also gates the scrollbars below (neither
     // applies once sorting is duration-based rather than alphabetical or by track number).
-    availableSortOptions: ImmutableList<LibrarySortOption> = (DETAIL_SORT_OPTIONS).toImmutableList(),
+    availableSortOptions: ImmutableList<LibrarySortOption> = DETAIL_SORT_OPTIONS,
     // Album detail only: renders tracks grouped under "Disc N" headers (by file metadata's disc
     // number) using a track-number/title/duration row instead of the standard artwork-forward
     // TrackItem, sorted within each disc rather than across the whole album at once.

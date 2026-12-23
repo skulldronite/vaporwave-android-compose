@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.sortedByName
+import kotlinx.collections.immutable.persistentListOf
 
 // Allocated once rather than inline at each call site: a fresh list on every recomposition is a
 // new instance for the toolbar to compare, so it could never be skipped.
@@ -27,7 +28,7 @@ internal val TRACK_LIST_SORT_OPTIONS = listOf(LibrarySortOption.NAME, LibrarySor
 
 /** Default sort options for artist, playlist and spotlight detail pages. */
 internal val DETAIL_SORT_OPTIONS =
-    listOf(
+    persistentListOf(
         LibrarySortOption.NAME,
         LibrarySortOption.DATE_ADDED,
         LibrarySortOption.ARTIST,

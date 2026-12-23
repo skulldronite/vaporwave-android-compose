@@ -1,5 +1,7 @@
 package com.vui.vaporwave.model
 
+import kotlinx.collections.immutable.ImmutableList
+
 /**
  * What [com.vui.vaporwave.data.LyricsRepository.fetchLyrics] found for a track, if anything.
  * [Synced] (from a .lrc file) gets auto-scroll and tap-to-seek in the UI; [Plain] (embedded,
@@ -8,7 +10,7 @@ package com.vui.vaporwave.model
  */
 sealed interface LyricsResult {
     data class Synced(
-        val lines: List<LyricLine>,
+        val lines: ImmutableList<LyricLine>,
     ) : LyricsResult
 
     data class Plain(

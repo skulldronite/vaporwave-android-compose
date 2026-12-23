@@ -21,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,7 +35,6 @@ import coil3.compose.AsyncImage
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.LyricsResult
 import com.vui.vaporwave.ui.components.rememberArtworkRequest
-import kotlinx.collections.immutable.toImmutableList
 
 private const val ARTWORK_DECODE_EDGE = 1024
 
@@ -92,7 +90,7 @@ private fun ArtworkLyrics(
         when (currentLyrics) {
             is LyricsResult.Synced -> {
                 LyricsView(
-                    lines = remember(currentLyrics.lines) { (currentLyrics.lines).toImmutableList() },
+                    lines = currentLyrics.lines,
                     positionProvider = positionProvider,
                     onSeekTo = onSeekTo,
                     textColor = lyricsTextColor,
