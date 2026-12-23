@@ -15,6 +15,8 @@ import com.vui.vaporwave.model.groupGenres
 import com.vui.vaporwave.model.rankPlayHistory
 import com.vui.vaporwave.model.selectRecentlyAdded
 import com.vui.vaporwave.model.toSummaries
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -42,8 +44,8 @@ class LibraryState(
     /** The matches for the debounced query, tagged with that query so a screen can tell when they are current. */
     val searchOutcome: StateFlow<SearchOutcome> =
         combine(_allTracks, debouncedSearchQuery) { tracks, query ->
-            SearchOutcome(query, filterTracks(tracks, query))
-        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Lazily, SearchOutcome("", emptyList()))
+            SearchOutcome(query, filterTracks(tracks, query).toImmutableList())
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Lazily, SearchOutcome("", persistentListOf()))
 
     val filteredTracks: StateFlow<List<AudioTrack>> =
         searchOutcome

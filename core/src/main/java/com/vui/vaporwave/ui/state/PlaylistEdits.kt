@@ -1,6 +1,8 @@
 package com.vui.vaporwave.ui.state
 
 import com.vui.vaporwave.model.Playlist
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 // Pure edits of the playlist list, kept apart from UserData so each rule can be tested alone.
 
@@ -25,7 +27,7 @@ internal fun List<Playlist>.nextId(): Long {
 internal fun List<Playlist>.withNewPlaylist(
     name: String,
     firstTrackId: Long,
-): List<Playlist> = this + Playlist(id = nextId(), name = name, trackIds = listOf(firstTrackId))
+): List<Playlist> = this + Playlist(id = nextId(), name = name, trackIds = persistentListOf(firstTrackId))
 
 internal fun List<Playlist>.withTrackAdded(
     playlistId: Long,
@@ -33,7 +35,7 @@ internal fun List<Playlist>.withTrackAdded(
 ): List<Playlist> =
     map { playlist ->
         if (playlist.id == playlistId && trackId !in playlist.trackIds) {
-            playlist.copy(trackIds = playlist.trackIds + trackId)
+            playlist.copy(trackIds = (playlist.trackIds + trackId).toImmutableList())
         } else {
             playlist
         }
@@ -47,7 +49,7 @@ internal fun List<Playlist>.withTrackRemoved(
     map { playlist ->
         if (playlist.id == playlistId) {
             playlist.copy(
-                trackIds = playlist.trackIds.filter { it != trackId },
+                trackIds = playlist.trackIds.filter { it != trackId }.toImmutableList(),
                 artworkTrackId = playlist.artworkTrackId?.takeIf { it != trackId },
             )
         } else {

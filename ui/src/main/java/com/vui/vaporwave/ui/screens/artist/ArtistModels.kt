@@ -5,6 +5,8 @@ import androidx.compose.runtime.Immutable
 import com.vui.vaporwave.model.AudioTrack
 import com.vui.vaporwave.model.sortedByName
 import com.vui.vaporwave.ui.screens.library.discThenTrackOrder
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
 /** Which of the artist screen's two layouts is showing. Always starts on Tracks when reopened. */
 enum class ArtistViewMode { TRACKS, ALBUMS }
@@ -26,7 +28,7 @@ data class ArtistAlbumGroup(
     val name: String,
     val year: Int,
     val artworkUri: Uri?,
-    val tracks: List<AudioTrack>,
+    val tracks: ImmutableList<AudioTrack>,
     /** [AudioTrack.albumKey] of the album's tracks. */
     val key: String = name,
 )
@@ -43,7 +45,7 @@ fun groupArtistTracksByAlbum(tracks: List<AudioTrack>): List<ArtistAlbumGroup> =
                 key = key,
                 year = albumTracks.firstOrNull { it.year > 0 }?.year ?: 0,
                 artworkUri = albumTracks.firstOrNull { it.artworkUri != null }?.artworkUri,
-                tracks = albumTracks.sortedWith(discThenTrackOrder),
+                tracks = albumTracks.sortedWith(discThenTrackOrder).toImmutableList(),
             )
         }
 

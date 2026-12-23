@@ -6,6 +6,7 @@ import androidx.core.net.toUri
 import com.vui.vaporwave.model.PlayStat
 import com.vui.vaporwave.model.Playlist
 import com.vui.vaporwave.model.RecentAudioEntry
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -46,9 +47,9 @@ class LibraryPreferences(
                     id = obj.getLong("id"),
                     name = obj.getString("name"),
                     trackIds =
-                        (0 until idsArray.length()).mapNotNull {
-                            idsArray.optLong(it, -1L).takeIf { id -> id != -1L }
-                        },
+                        (0 until idsArray.length())
+                            .mapNotNull { idsArray.optLong(it, -1L).takeIf { id -> id != -1L } }
+                            .toImmutableList(),
                     artworkTrackId = obj.optLong("artworkTrackId", -1L).takeIf { it != -1L },
                 )
             }

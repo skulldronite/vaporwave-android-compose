@@ -1,14 +1,15 @@
 package com.vui.vaporwave.ui.state
 
 import com.vui.vaporwave.model.Playlist
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 
 class PlaylistEditsTest {
-    private val a = Playlist(id = 5L, name = "Chill", trackIds = listOf(1L, 2L), artworkTrackId = 2L)
-    private val b = Playlist(id = 9L, name = "Gym", trackIds = listOf(3L))
+    private val a = Playlist(id = 5L, name = "Chill", trackIds = persistentListOf(1L, 2L), artworkTrackId = 2L)
+    private val b = Playlist(id = 9L, name = "Gym", trackIds = persistentListOf(3L))
 
     @Test
     fun nextIdIsAboveEveryExistingId() {

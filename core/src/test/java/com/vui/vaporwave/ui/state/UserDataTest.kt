@@ -7,6 +7,7 @@ import com.vui.vaporwave.model.track
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -106,7 +107,7 @@ class UserDataTest {
     @Test
     fun duplicatePlaylistNameAddsToTheExistingOneIgnoringCase() =
         runTest {
-            loadPlaylists(Playlist(id = 10L, name = "Chill", trackIds = listOf(1L)))
+            loadPlaylists(Playlist(id = 10L, name = "Chill", trackIds = persistentListOf(1L)))
             userData.openPlaylistPicker(track(2L))
             userData.playlistActions.createPlaylistAndAddTrack("CHILL")
 
@@ -125,7 +126,7 @@ class UserDataTest {
     @Test
     fun addTrackToPlaylistNeverDuplicatesATrack() =
         runTest {
-            loadPlaylists(Playlist(id = 10L, name = "Chill", trackIds = listOf(1L)))
+            loadPlaylists(Playlist(id = 10L, name = "Chill", trackIds = persistentListOf(1L)))
             userData.openPlaylistPicker(track(1L))
             userData.playlistActions.addTrackToPlaylist(10L)
 
@@ -189,7 +190,7 @@ class UserDataTest {
     @Test
     fun removeTrackFromPlaylistKeepsTheOthers() =
         runTest {
-            loadPlaylists(Playlist(id = 10L, name = "A", trackIds = listOf(1L, 2L, 3L)))
+            loadPlaylists(Playlist(id = 10L, name = "A", trackIds = persistentListOf(1L, 2L, 3L)))
             userData.playlistActions.removeTrackFromPlaylist(10L, 2L)
 
             assertEquals(

@@ -18,6 +18,7 @@ import com.vui.vaporwave.ui.state.LibraryState
 import com.vui.vaporwave.ui.state.NavigationState
 import com.vui.vaporwave.ui.state.UserData
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 
 /**
@@ -84,7 +85,7 @@ private fun SearchOverlayContent(
         // from an earlier query stay until the new ones arrive instead of flashing the whole library.
         results =
             remember(if (outcome.query.isBlank()) NO_RESULTS else outcome.tracks) {
-                (if (outcome.query.isBlank()) NO_RESULTS else outcome.tracks).toImmutableList()
+                if (outcome.query.isBlank()) NO_RESULTS else outcome.tracks
             },
         isSettled = outcome.query == searchQuery,
         currentTrack = currentTrack,
@@ -111,4 +112,4 @@ private fun SearchOverlayContent(
     )
 }
 
-private val NO_RESULTS = emptyList<AudioTrack>()
+private val NO_RESULTS = persistentListOf<AudioTrack>()

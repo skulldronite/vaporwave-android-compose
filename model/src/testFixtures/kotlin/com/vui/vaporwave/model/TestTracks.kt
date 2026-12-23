@@ -1,5 +1,7 @@
 package com.vui.vaporwave.model
 
+import kotlinx.collections.immutable.toImmutableList
+
 /** Builds a track for tests, defaulting everything the test doesn't care about. */
 fun track(
     id: Long,
@@ -26,7 +28,7 @@ fun track(
     durationMs = durationMs,
     mimeType = mimeType,
     dateAddedMs = dateAddedMs,
-    genres = genres,
+    genres = genres.toImmutableList(),
     albumArtist = albumArtist,
     albumId = albumId,
     trackNumber = trackNumber,

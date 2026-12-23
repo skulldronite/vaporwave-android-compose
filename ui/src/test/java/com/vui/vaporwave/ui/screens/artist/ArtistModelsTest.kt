@@ -1,6 +1,7 @@
 package com.vui.vaporwave.ui.screens.artist
 
 import com.vui.vaporwave.model.track
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -13,7 +14,7 @@ class ArtistModelsTest {
         name = name,
         year = year,
         artworkUri = null,
-        tracks = durations.mapIndexed { i, d -> track(i.toLong(), album = name, durationMs = d) },
+        tracks = durations.mapIndexed { i, d -> track(i.toLong(), album = name, durationMs = d) }.toImmutableList(),
     )
 
     @Test

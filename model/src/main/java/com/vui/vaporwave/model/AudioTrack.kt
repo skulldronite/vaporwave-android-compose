@@ -2,6 +2,8 @@ package com.vui.vaporwave.model
 
 import android.net.Uri
 import androidx.compose.runtime.Immutable
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 /**
  * Represents a playable audio track with metadata, artwork, and format specifications.
@@ -39,7 +41,7 @@ data class AudioTrack(
      * untagged track carries just [UNKNOWN_GENRE]. A multi-genre tag like "Rock; Metal" yields
      * each part plus the combined string itself.
      */
-    val genres: List<String> = listOf(UNKNOWN_GENRE),
+    val genres: ImmutableList<String> = persistentListOf(UNKNOWN_GENRE),
     /** MediaStore's id for this track's album; 0 when it has none (a file opened from outside the library). */
     val albumId: Long = 0L,
     /** The album artist tag where MediaStore exposes it (Android 11+); blank otherwise. */

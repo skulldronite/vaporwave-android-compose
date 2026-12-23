@@ -2,6 +2,7 @@ package com.vui.vaporwave.model
 
 import android.net.Uri
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.util.Locale
 
@@ -17,7 +18,7 @@ const val UNKNOWN_GENRE = "Unknown"
  * genre of its own -- so "Rock; Metal" is listed under Rock, under Metal, and under "Rock; Metal".
  * '/' deliberately isn't a separator: it's part of real genre names ("R&B/Soul", "Hip-Hop/Rap").
  */
-fun parseGenres(raw: String?): List<String> {
+fun parseGenres(raw: String?): ImmutableList<String> {
     fun isUnknown(value: String) =
         value.isBlank() ||
             value.equals("unknown", ignoreCase = true) ||
@@ -25,12 +26,12 @@ fun parseGenres(raw: String?): List<String> {
 
     val cleaned = raw.orEmpty().replace('\u0000', ';').trim()
     val parts = cleaned.split(';').map { it.trim() }.filter { !isUnknown(it) }
-    if (parts.isEmpty()) return listOf(UNKNOWN_GENRE)
+    if (parts.isEmpty()) return persistentListOf(UNKNOWN_GENRE)
     return if (parts.size == 1) {
-        parts
+        parts.toImmutableList()
     } else {
         val combined = parts.joinToString("; ")
-        (parts + combined).distinctBy { it.lowercase(Locale.ROOT) }
+        (parts + combined).distinctBy { it.lowercase(Locale.ROOT) }.toImmutableList()
     }
 }
 

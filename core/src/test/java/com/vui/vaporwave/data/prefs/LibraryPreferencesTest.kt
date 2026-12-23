@@ -3,6 +3,7 @@ package com.vui.vaporwave.data.prefs
 import android.content.Context
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -60,7 +61,7 @@ class LibraryPreferencesTest {
                 com.vui.vaporwave.model.Playlist(
                     id = 7L,
                     name = "Road trip",
-                    trackIds = listOf(1L, 2L),
+                    trackIds = persistentListOf(1L, 2L),
                     artworkTrackId = 2L,
                 )
             preferences.savePlaylists(listOf(playlist))
